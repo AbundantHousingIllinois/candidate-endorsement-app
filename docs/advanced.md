@@ -40,6 +40,12 @@ Add any of these files to `data/` and deploy. The files in `sample/` show the fo
 
 Only the committee sees these. `examples/chicago/` has scripts that build the first two for Chicago.
 
+## Add or fix a language
+
+Each file in `src/lang` is one language. To change a Spanish label, edit `src/lang/es.json`. To add a language, copy that file, name it with the language's two-letter code (`pl.json` for Polish) and translate the right-hand side of each line. Keep words in braces, such as `{name}`, as they are. `npm test` lists anything missing. The new language then appears on the Setup page.
+
+Headings and notes that you write in `data/finance.json` and `data/results.json` stay in their original language until you add them to the `text` list in the language file, with your exact wording on the left.
+
 ## Get updates
 
 Your copy doesn't update itself. To get a newer version, download a backup first, then merge the template's changes into your repository. Your answers and decisions are in the database, so changing the code doesn't touch them.

@@ -10,10 +10,12 @@
 	"electionYear": "2027",
 	"requireQuestionnaire": true,
 	"colors": {
-		"primary": "#1F4E5F",
-		"accent": "#C8553D"
+		"primary": "#4B2E6B",
+		"accent": "#0F766E"
 	},
 	"maxPicks": 2,
 	"picksByRace": {},
+	"languages": [],
+	"siteWords": {},
 	"intro": ""
 }

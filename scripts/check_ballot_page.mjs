@@ -9,6 +9,12 @@ const code = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const APP_CONFIG = {
 	...JSON.parse(readFileSync(new URL("../config.json", import.meta.url), "utf8")),
 	incumbentPrefix: "Cllr. ",
+	lang: {
+		es: {
+			...JSON.parse(readFileSync(new URL("../src/lang/es.json", import.meta.url), "utf8")),
+			site: { title: "Vecinos" },
+		},
+	},
 };
 
 const stub = () => ({
@@ -36,6 +42,10 @@ const ctx = vm.createContext({
 	document,
 	window,
 	location,
+	navigator: { languages: ["fr-FR", "en-US"] },
+	localStorage: { getItem: () => null, setItem() {} },
+	URL,
+	history: {},
 	console,
 	setTimeout,
 	URLSearchParams,
@@ -136,6 +146,22 @@ vm.runInContext("S.interviews = new Map(input.list);", ctx);
 const interviews = show("#/interviews");
 assert.match(interviews, /Off Person<a class="bm off"/);
 assert.match(interviews, /Pat &lt;b&gt;/);
+
+// In Spanish, the page's words, race names and dates change, and the answers don't.
+data.wording = { es: { races: { 2: "Distrito 2" }, questions: { "Placeholder?": "¿Relleno?" } } };
+location.href = "https://example.com/";
+show("#/race/2");
+vm.runInContext('setLanguage("es")', ctx);
+const spanish = els["#main"].innerHTML;
+assert.match(spanish, /<h2>Distrito 2<\/h2>/);
+assert.match(spanish, /¿Relleno\?/);
+assert.match(spanish, /Placeholder<\/p>/, "answers stay as written");
+assert.match(spanish, /Voto del comité/);
+assert.match(els["#title"].innerHTML, /Vecinos/);
+assert.doesNotMatch(spanish, /Committee vote|Collapse all|undefined|\{\w+\}/);
+vm.runInContext('setLanguage("en")', ctx);
+assert.match(els["#main"].innerHTML, /Committee vote/, "and it switches back");
+assert.doesNotMatch(els["#main"].innerHTML, /Distrito|¿Relleno/);
 
 data.role = "member";
 assert.doesNotMatch(show("#/interviews"), /taking part/, "members never see the interviews");

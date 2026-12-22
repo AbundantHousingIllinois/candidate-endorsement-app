@@ -4,6 +4,15 @@ import loginPage from "./login.html?raw";
 import setupPage from "./setup.html?raw";
 import defaults from "../config.json";
 import { ballotMarks } from "./ballot.ts";
+import {
+	dataWording,
+	LANGUAGES,
+	pageLanguages,
+	raceName,
+	readLanguages,
+	type SiteWords,
+	type Wording,
+} from "./lang.ts";
 import { extras, sampleData, type Questionnaires } from "./data.ts";
 import {
 	currentInterviews,
@@ -58,7 +67,10 @@ import {
 	TooBig,
 } from "./store.ts";
 
-type Settings = Omit<typeof defaults, "picksByRace"> & {
+type Settings = Omit<typeof defaults, "picksByRace" | "languages" | "siteWords"> & {
+	/** Languages besides English, such as "es". */
+	languages: string[];
+	siteWords: Record<string, SiteWords>;
 	/** Races with their own limit, by race id. */
 	picksByRace: Record<string, number>;
 };
@@ -136,7 +148,12 @@ function answersOnly(d: Awaited<ReturnType<typeof loadRaces>>) {
 // asMember: a committee member looking at the public view.
 async function getData(who: Viewer, asMember: boolean): Promise<Response> {
 	const settings = await loadSettings();
-	const [d, maps] = await Promise.all([loadRaces(settings), getContent<Maps>("maps")]);
+	const [d, maps, own] = await Promise.all([
+		loadRaces(settings),
+		getContent<Maps>("maps"),
+		getContent<Record<string, Wording>>("wording"),
+	]);
+	const wording = dataWording(settings.languages, own, d);
 	const mapInfo =
 		d.isSample || !maps ? null : { credit: maps.credit, races: Object.keys(maps.shapes) };
 	if (asMember || who.role === "member" || who.role === "public") {
@@ -146,6 +163,7 @@ async function getData(who: Viewer, asMember: boolean): Promise<Response> {
 			role,
 			...(who.role !== role ? { preview: true } : {}),
 			maps: mapInfo,
+			wording,
 			...answersOnly(d),
 		});
 	}
@@ -156,6 +174,7 @@ async function getData(who: Viewer, asMember: boolean): Promise<Response> {
 		canSignOut: !who.access,
 		canEdit: who.role === "editor",
 		...d,
+		wording,
 		maps: mapInfo,
 		finance,
 		results,
@@ -327,6 +346,9 @@ function readSettings(b: Record<string, unknown>, now: Settings): Settings {
 							.map(([id, n]) => [id, atMost20(n)!]),
 					)
 				: (now.picksByRace ?? {}),
+		...(b.languages || b.siteWords
+			? (({ languages, siteWords }) => ({ languages, siteWords }))(readLanguages(b))
+			: { languages: now.languages, siteWords: now.siteWords }),
 		colors: {
 			primary: color(colors.primary, now.colors.primary),
 			accent: color(colors.accent, now.colors.accent),
@@ -483,6 +505,7 @@ async function restore(b: Record<string, unknown>): Promise<Response> {
 			questionnaires,
 			roster,
 			mapping: columns && readMapping(m, columns.filter((c) => typeof c === "string") as string[]),
+			wording: f.wording ? readLanguages({ wording: f.wording }).wording : null,
 			maps: f.maps ? readMaps(f.maps as Record<string, unknown>, roster) : null,
 			...Object.fromEntries(keyed("interview:", readInterviews(f.interviews))),
 			...Object.fromEntries(keyed("photo:", readPhotos(f.photos))),
@@ -518,21 +541,43 @@ async function setup(
 			passwords: Object.fromEntries(ROLES.map((r) => [r, !!auth.hashes[r]])),
 			public: auth.public,
 			access: !!who.access,
+			// Every language there is, with the race names it can work out by itself.
+			languages: Object.entries(LANGUAGES).map(([id, l]) => ({
+				id,
+				name: l.name,
+				english: l.english,
+				text: l.text,
+				words: l.races,
+				races: Object.fromEntries((roster ?? []).map((r) => [r.id, raceName(id, r.name)])),
+			})),
+			wording: (await getContent("wording")) ?? {},
+			questions: [...new Set((q?.questions ?? []).flatMap((x) => [x.text, x.label]))],
 		});
 	}
 	if (request.method === "GET" && action === "backup") {
-		const [settings, roster, mapping, maps, questionnaires, decisions, log, interviews, photos] =
-			await Promise.all([
-				loadSettings(),
-				getContent("roster"),
-				getContent("mapping"),
-				getContent("maps"),
-				getContent("questionnaires"),
-				getDecisions(),
-				getLog(),
-				getAll("interview:"),
-				getAll("photo:"),
-			]);
+		const [
+			settings,
+			roster,
+			mapping,
+			maps,
+			questionnaires,
+			decisions,
+			log,
+			interviews,
+			photos,
+			wording,
+		] = await Promise.all([
+			loadSettings(),
+			getContent("roster"),
+			getContent("mapping"),
+			getContent("maps"),
+			getContent("questionnaires"),
+			getDecisions(),
+			getLog(),
+			getAll("interview:"),
+			getAll("photo:"),
+			getContent("wording"),
+		]);
 		const made = new Date().toISOString();
 		return json(
 			{
@@ -546,6 +591,7 @@ async function setup(
 				log,
 				interviews,
 				photos,
+				wording,
 			},
 			200,
 			{
@@ -570,6 +616,12 @@ async function setup(
 				return r && !fits ? [r.name] : [];
 			});
 			return json({ settings: s, broken });
+		}
+		case "languages": {
+			const { languages, siteWords, wording } = readLanguages(b);
+			await setContent("wording", wording);
+			await setContent("settings", { ...(await loadSettings()), languages, siteWords });
+			return json({ languages, siteWords, wording });
 		}
 		case "import":
 			return importAnswers(b);
@@ -675,7 +727,8 @@ async function handle(request: Request, ctx: ExecutionContext): Promise<Response
 		auth = (await loadAuth())!;
 	}
 
-	const app = await loadSettings();
+	const settings = await loadSettings();
+	const app = { ...settings, lang: pageLanguages(settings.languages, settings.siteWords) };
 	if (path === "/login" && !who?.access) {
 		if (request.method === "POST") return signIn(request, url, auth, app);
 		return html(loginPage, app);

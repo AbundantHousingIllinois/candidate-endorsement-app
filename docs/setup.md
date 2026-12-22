@@ -22,7 +22,7 @@ The site now shows made-up candidates, so you can look around. Your own will rep
 
 ## 3. Name your site
 
-On the Setup page, enter your group's name and what you call a race: district, ward or seat. For your colors, pick one or type its hex code, such as `#1F4E5F`. Choose a dark main color, because the text on it is white.
+On the Setup page, enter your group's name and what you call a race: district, ward or seat. For your colors, pick one or type its hex code, such as `#4B2E6B`. Choose a dark main color, because the text on it is white.
 
 ## 4. Add the candidates' answers
 
@@ -105,6 +105,16 @@ Turn on a password for your **committee**, and one for your **members** if you w
 Before you share it more widely, select **Public view** at the top of the site. It shows exactly what members and the public get.
 
 When you're ready, turn on **Anyone can read the candidates' answers**. You can turn it off again, but search engines and visitors may keep copies.
+
+### Offer the site in Spanish
+
+Under **Languages** on the Setup page, turn on Spanish. Readers get a button to switch languages, and people whose browser is set to Spanish see Spanish first.
+
+- **Buttons and labels** are already translated, by machine. Ask a fluent speaker to check them.
+- **Titles, race names and questions** are yours to write. The app fills in common names, such as "Distrito 2" for "2nd Ward", until you write your own. A question without a translation stays in its original language.
+- **Candidates' answers aren't translated,** so nobody is misquoted. A note tells readers so.
+
+To send someone straight to the Spanish version, add `?lang=es` to the address, such as `https://your-site.workers.dev/?lang=es`.
 
 ### Plan interviews
 

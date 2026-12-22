@@ -7,8 +7,8 @@
 		<title>Sign in</title>
 		<style>
 			:root {
-				--primary: #1f4e5f;
-				--accent: #c8553d;
+				--primary: #4b2e6b;
+				--accent: #0f766e;
 			}
 			body {
 				margin: 0;
@@ -84,13 +84,30 @@
 				font-weight: 600;
 				margin: 10px 0 0;
 			}
+			#langs {
+				margin: 14px 0 0;
+				text-align: center;
+			}
+			#langs:empty {
+				display: none;
+			}
+			button.lang {
+				width: auto;
+				margin: 0;
+				padding: 4px 8px;
+				border: 0;
+				background: none;
+				color: var(--primary);
+				font-weight: 400;
+				text-decoration: underline;
+			}
 		</style>
 	</head>
 	<body>
 		<form method="post" action="/login">
 			<h1 id="title"></h1>
-			<p>Enter the password you were sent. Capitals, spaces and hyphens don’t matter.</p>
-			<label for="p">Password</label>
+			<p data-t>Enter the password you were sent. Capitals, spaces and hyphens don’t matter.</p>
+			<label for="p" data-t>Password</label>
 			<input
 				id="p"
 				name="password"
@@ -101,14 +118,15 @@
 				autocapitalize="none"
 				spellcheck="false"
 			/>
-			<label class="show"><input type="checkbox" id="s" /> Show password</label>
+			<label class="show"><input type="checkbox" id="s" /> <span data-t>Show password</span></label>
 			<label for="n"
-				>Your name
-				<small>(for committee members, so others can see who saved a decision)</small></label
+				><span data-t>Your name</span>
+				<small data-t>(for committee members, so others can see who saved a decision)</small></label
 			>
 			<input id="n" name="name" type="text" maxlength="60" autocomplete="name" />
-			<button>Sign in</button>
+			<button data-t>Sign in</button>
 			<p class="msg" id="m" role="alert"></p>
+			<p id="langs"></p>
 		</form>
 		<script>
 			window.APP_CONFIG = "__APP_CONFIG__";
@@ -117,8 +135,49 @@
 			"use strict";
 			const C = window.APP_CONFIG,
 				$ = (s) => document.querySelector(s);
-			$("#title").textContent = document.title = C.title;
-			$("#m").textContent = C.message || "";
+			// The same choice of language as the site itself (src/page.html).
+			const LANGS = C.lang ?? {};
+			const fixed = [...document.querySelectorAll("[data-t]")].map((el) => [
+				el,
+				el.textContent.trim(),
+			]);
+			function show(lang) {
+				const L = LANGS[lang],
+					t = (x) => L?.text[x] ?? x;
+				document.documentElement.lang = lang;
+				$("#title").textContent = document.title = L?.site?.title || t(C.title);
+				for (const [el, text] of fixed) el.textContent = t(text);
+				$("#m").textContent = t(C.message || "");
+				$("#langs").replaceChildren(
+					...[["en", "English"], ...Object.entries(LANGS).map(([k, v]) => [k, v.name])]
+						.filter(([k]) => k !== lang)
+						.map(([k, name]) => {
+							const b = document.createElement("button");
+							b.type = "button";
+							b.className = "lang";
+							b.lang = k;
+							b.textContent = name;
+							b.onclick = () => {
+								try {
+									localStorage.setItem("language", k);
+								} catch {}
+								show(k);
+							};
+							return b;
+						}),
+				);
+			}
+			const offered = (x) => x === "en" || (!!x && Object.hasOwn(LANGS, x));
+			const linked = new URLSearchParams(location.search).get("lang");
+			let saved;
+			try {
+				if (offered(linked)) localStorage.setItem("language", linked);
+				saved = localStorage.getItem("language");
+			} catch {}
+			show(
+				[linked, saved, ...(navigator.languages ?? []).map((x) => x.slice(0, 2))].find(offered) ??
+					"en",
+			);
 			document.documentElement.style.setProperty("--primary", C.colors.primary);
 			document.documentElement.style.setProperty("--accent", C.colors.accent);
 			$("form").action = "/login" + location.hash; // keep the race someone was heading to

@@ -7,8 +7,8 @@
 		<title>Setup</title>
 		<style>
 			:root {
-				--primary: #1f4e5f;
-				--accent: #c8553d;
+				--primary: #4b2e6b;
+				--accent: #0f766e;
 				--rule: #d5dbe2;
 				--muted: #555f6b;
 			}
@@ -181,6 +181,10 @@
 			}
 			.limit input[type="number"] {
 				width: 80px;
+			}
+			textarea.short {
+				min-height: 64px;
+				height: 64px;
 			}
 			.color {
 				display: flex;
@@ -358,12 +362,13 @@
 					<p>Two steps, and your site is ready. You can come back and change anything later.</p>
 					<section id="s1"></section><section id="s2"></section>
 					<h2 class="later">Whenever you like</h2>
-					<section id="rules"></section><section id="s3"></section><section id="s4"></section><section id="s5"></section>`;
+					<section id="rules"></section><section id="s3"></section><section id="s4"></section><section id="languages"></section><section id="s5"></section>`;
 				basics();
 				answers();
 				rules();
 				maps();
 				people();
+				languages();
 				upkeep();
 				if (location.hash === "#rules") $("#rules").scrollIntoView();
 			}
@@ -423,7 +428,7 @@
 			// The parts nobody has to do have no number, and never say "Not done yet".
 			const extra = (title, now = "") => `<h2>${title}<em>${now}</em></h2>`;
 
-			// "#1F4E5F", "1f4e5f" and "#abc" are all fine. Anything else gives null.
+			// "#4B2E6B", "4b2e6b" and "#abc" are all fine. Anything else gives null.
 			const hex = (v) => {
 				const m = v.trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
 				return m && "#" + (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]).toUpperCase();
@@ -448,7 +453,7 @@
 				const c = hex($("#" + id).value);
 				if (c) return c;
 				$("#" + id).focus();
-				throw new Error(`${name} needs a hex code with 6 letters or numbers, such as #1F4E5F.`);
+				throw new Error(`${name} needs a hex code with 6 letters or numbers, such as #4B2E6B.`);
 			};
 
 			function basics() {
@@ -1107,6 +1112,78 @@
 					console.error(e);
 					box.innerHTML = '<p class="hint">The map didn’t load. Check the list below instead.</p>';
 				}
+			}
+
+			// ---------- Languages ----------
+			function languages() {
+				const s = D.settings,
+					on = s.languages ?? [];
+				$("#languages").innerHTML =
+					`${extra("Languages", ["English", ...D.languages.filter((l) => on.includes(l.id)).map((l) => l.name)].join(", "))}
+					<p>Turn on a language to add a button that readers use to switch. It works on the sign-in page and every page except this one.</p>
+					${D.languages
+						.map((l) => {
+							const site = s.siteWords?.[l.id] ?? {},
+								own = D.wording[l.id] ?? { races: {}, questions: {} },
+								word = l.words[s.race.one.toLowerCase()] ?? [];
+							const field = (label, attr, value, auto, original, long) => {
+								const id = `l-${l.id}-${n++}`;
+								const same = `id="${id}" lang="${l.id}" ${attr} placeholder="${esc(auto || original)}"`;
+								return `<div><label for="${id}">${esc(label)}</label>${long ? `<textarea class="short" ${same}>${esc(value)}</textarea>` : `<input type="text" ${same} value="${esc(value)}">`}</div>`;
+							};
+							let n = 0;
+							const titled = [
+								["title", "Site name", l.text[s.title], s.title],
+								["subtitle", "Subtitle", l.text[s.subtitle], s.subtitle],
+								["one", "What you call one race", word[0], s.race.one],
+								["many", "More than one", word[1], s.race.many],
+								["prefix", "Title before an incumbent’s name", "", s.incumbentPrefix.trim()],
+								["tag", "Incumbent label", l.text[s.incumbentTag], s.incumbentTag],
+							];
+							return `<label class="check"><input type="checkbox" data-on="${l.id}" ${on.includes(l.id) ? "checked" : ""}><span><b>${esc(l.name)}</b> (${esc(l.english)})</span></label>
+							<div data-for="${l.id}" ${on.includes(l.id) ? "" : "hidden"}>
+								<div class="box">The buttons and labels were translated by machine. <b>Ask someone who speaks ${esc(l.english)} to check them.</b> Candidates’ answers aren’t translated, so nobody is misquoted.</div>
+								<p>Write your own wording below. The gray text is what people see if you leave a box empty.</p>
+								<h3>Titles</h3><div class="row">${titled.map(([k, label, auto, original]) => field(label, `data-site="${k}"`, site[k] ?? "", auto, original)).join("")}</div>
+								${s.intro ? field(`Introduction: ${s.intro}`, 'data-site="intro"', site.intro ?? "", "", s.intro, true) : ""}
+								${D.races.length ? `<h3>Names of ${esc(s.race.many)}</h3><div class="row">${D.races.map((r) => field(r.name, `data-race-name="${esc(r.id)}"`, own.races[r.id] ?? "", l.races[r.id], r.name)).join("")}</div>` : ""}
+								${D.questions.length ? `<h3>Questions</h3>${D.questions.map((q, i) => field(q, `data-question="${i}"`, own.questions[q] ?? "", l.text[q], q, q.length > 60)).join("")}` : `<p class="hint">You can add race names and questions here after you add your candidates’ answers.</p>`}
+							</div>`;
+						})
+						.join("")}
+					<div class="btns"><button id="l-save">Save languages</button></div><p class="msg" id="l-msg" role="status"></p>`;
+				const root = $("#languages");
+				root.querySelectorAll("[data-on]").forEach((x) => {
+					x.onchange = () => {
+						root.querySelector(`[data-for="${x.dataset.on}"]`).hidden = !x.checked;
+					};
+				});
+				press($("#l-save"), $("#l-msg"), async () => {
+					const siteWords = {},
+						wording = {};
+					for (const box of root.querySelectorAll("[data-for]")) {
+						const read = (attr, key = (k) => k) =>
+							Object.fromEntries(
+								[...box.querySelectorAll(`[data-${attr}]`)]
+									.map((x) => [key(x.getAttribute("data-" + attr)), x.value.trim()])
+									.filter(([, v]) => v),
+							);
+						siteWords[box.dataset.for] = read("site");
+						wording[box.dataset.for] = {
+							races: read("race-name"),
+							questions: read("question", (i) => D.questions[i]),
+						};
+					}
+					const r = await api("setup/languages", {
+						languages: [...root.querySelectorAll("[data-on]:checked")].map((x) => x.dataset.on),
+						siteWords,
+						wording,
+					});
+					Object.assign(D.settings, { languages: r.languages, siteWords: r.siteWords });
+					D.wording = r.wording;
+					languages();
+					say($("#l-msg"), "Saved.", true);
+				});
 			}
 
 			// ---------- Who can see it ----------

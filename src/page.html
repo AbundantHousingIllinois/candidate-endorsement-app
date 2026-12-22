@@ -14,8 +14,8 @@
 		<style>
 			:root {
 				/* --primary and --accent are set from config.json */
-				--primary: #1f4e5f;
-				--accent: #c8553d;
+				--primary: #4b2e6b;
+				--accent: #0f766e;
 				--primary-soft: color-mix(in srgb, var(--primary) 16%, white);
 				--tint: color-mix(in srgb, var(--primary) 4%, white);
 				--accent-soft: color-mix(in srgb, var(--accent) 8%, white);
@@ -988,6 +988,17 @@
 				.shell {
 					grid-template-columns: minmax(0, 1fr);
 				} /* so the list scrolls instead of widening the page */
+				.top-in {
+					gap: 10px;
+				}
+				.tabs {
+					flex-wrap: wrap;
+					width: 100%;
+					margin-left: 0;
+				}
+				.tabs a {
+					padding: 6px 10px;
+				}
 				.side {
 					position: static;
 					height: auto;
@@ -1039,31 +1050,63 @@
 			<div class="top-in">
 				<h1 id="title"></h1>
 				<nav class="tabs">
-					<a href="#/race" id="tab-races"></a
-					><a href="#/review" id="tab-review" hidden>Final review</a
-					><a href="#/interviews" id="tab-interviews" hidden>Interviews</a
-					><a href="/setup" id="tab-setup" hidden>Setup</a>
+					<a href="#/race" id="tab-races"></a><a href="#/review" id="tab-review" hidden></a
+					><a href="#/interviews" id="tab-interviews" hidden></a
+					><a href="/setup" id="tab-setup" hidden></a>
 				</nav>
 				<div class="who" id="who"></div>
+				<span id="langs"></span>
 				<a class="signout" id="switch" href="/?view=public" hidden></a>
 				<form method="post" action="/logout" id="signout" hidden>
-					<button class="signout">Sign out</button>
+					<button class="signout" id="signout-b"></button>
 				</form>
 			</div>
 		</header>
 		<p class="sample" id="sample" hidden>
-			Made-up sample data. <a href="/setup">Import your own questionnaires</a> to replace it.
+			<span id="sample-t"></span> <a href="/setup" id="sample-a"></a>
 		</p>
 		<div class="shell">
 			<aside class="side" id="side"></aside>
-			<main class="main" id="main"><div class="loading">Loading…</div></main>
+			<main class="main" id="main"><div class="loading" id="loading"></div></main>
 		</div>
 		<script>
 			window.APP_CONFIG = "__APP_CONFIG__";
 		</script>
 		<script>
 			"use strict";
-			const CFG = window.APP_CONFIG; // the site's settings, filled in by the Worker
+			const SITE = window.APP_CONFIG; // the site's settings, filled in by the Worker
+			// Languages. The page's own words are in English here, and src/lang has the others.
+			// CFG is the settings in the reader's language.
+			const LANGS = SITE.lang ?? {};
+			let LANG = "en",
+				CFG = SITE;
+			const locale = () => LANGS[LANG]?.locale ?? "en-US";
+			const t = (text, values = {}) =>
+				(LANGS[LANG]?.text[text] ?? text).replace(/\{(\w+)\}/g, (all, k) =>
+					String(values[k] ?? { one: CFG.race.one, many: CFG.race.many }[k] ?? all),
+				);
+			const offered = (x) => x === "en" || (!!x && Object.hasOwn(LANGS, x));
+			const remember = (lang) => {
+				try {
+					localStorage.setItem("language", lang);
+				} catch {}
+			};
+			// A link with ?lang=es counts as choosing Spanish. Then comes an earlier choice, then
+			// the browser's own language.
+			function firstLanguage() {
+				const linked = new URLSearchParams(location.search).get("lang");
+				if (offered(linked)) {
+					remember(linked);
+					return linked;
+				}
+				let saved;
+				try {
+					saved = localStorage.getItem("language");
+				} catch {}
+				const own = (navigator.languages ?? []).map((x) => x.slice(0, 2));
+				return [saved, ...own].find(offered) ?? "en";
+			}
+
 			const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 			const S = {
 				data: null,
@@ -1153,7 +1196,7 @@
 				}
 				return out.join("");
 			};
-			const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+			const usd = (n) => "$" + Math.round(n).toLocaleString(locale());
 			const usdShort = (n) =>
 				n >= 1e6
 					? "$" + (n / 1e6).toFixed(1) + "M"
@@ -1162,7 +1205,7 @@
 						: usd(n);
 			const fmtDate = (d) =>
 				d
-					? new Date(d + "T12:00:00").toLocaleDateString("en-US", {
+					? new Date(d + "T12:00:00").toLocaleDateString(locale(), {
 							month: "short",
 							day: "numeric",
 							year: "numeric",
@@ -1171,13 +1214,29 @@
 			// Estimated cash on hand: funds at the last report plus large contributions
 			// reported since. Spending since the report isn't known yet.
 			const cashEstimate = (cm) => (cm.report?.fundsAvailable || 0) + (cm.largeSince?.total || 0);
-			const CHOICE_LABEL = { none: "No endorsement", endorse: "Endorse" };
+			const CHOICE_LABEL = {
+				get none() {
+					return t("No endorsement");
+				},
+				get endorse() {
+					return t("Endorse");
+				},
+			};
+			// "Dec 12, 2:20 PM" comes from the import already written out in English.
+			const fmtWritten = (text, options) => {
+				if (LANG === "en" || !text) return text;
+				const year = /\d{4}/.test(text) ? "" : " 2000";
+				const d = new Date(text.replace(/^(\w+ \d+),/, `$1${year},`));
+				return Number.isNaN(d.getTime()) ? text : d.toLocaleString(locale(), options);
+			};
+			const fmtSubmitted = (x) =>
+				fmtWritten(x, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 			// The committee can switch to exactly what members and the public see, and back.
 			const PREVIEW = new URLSearchParams(location.search).get("view") === "public";
 			const inside = () => S.data.role === "editor" || S.data.role === "committee"; // sees votes and notes
 			const fmtTime = (iso) =>
 				iso
-					? new Date(iso).toLocaleString("en-US", {
+					? new Date(iso).toLocaleString(locale(), {
 							month: "short",
 							day: "numeric",
 							hour: "numeric",
@@ -1194,8 +1253,18 @@
 			// decides who gets one (src/ballot.ts, data/ballot_status.json).
 			const ballotMark = (w, name) => S.data.ballot?.races?.[w.id]?.find((m) => m.name === name);
 			const BALLOT = {
-				challenged: { sign: "*", label: "petition challenged" },
-				off: { sign: "†", label: "off the ballot" },
+				challenged: {
+					sign: "*",
+					get label() {
+						return t("petition challenged");
+					},
+				},
+				off: {
+					sign: "†",
+					get label() {
+						return t("off the ballot");
+					},
+				},
 			};
 			const ballotId = (w, name) =>
 				`ballot-${w.id}-${w.candidates.findIndex((c) => c.name === name)}`;
@@ -1217,7 +1286,7 @@
 					.join("");
 				if (!lines) return "";
 				const B = S.data.ballot;
-				return `<section class="ballot-note" aria-labelledby="ballot-h"><h3 id="ballot-h">Ballot status</h3>${lines}<p>As of ${esc(fmtDate(B.asOf))}. <a href="${esc(B.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(B.source)}</a></p></section>`;
+				return `<section class="ballot-note" aria-labelledby="ballot-h"><h3 id="ballot-h">${t("Ballot status")}</h3>${lines}<p>${t("As of {date}.", { date: esc(fmtDate(B.asOf)) })} <a href="${esc(B.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(B.source)}</a></p></section>`;
 			}
 			// Jump without changing the address, so an unsaved vote isn't lost.
 			document.addEventListener("click", (e) => {
@@ -1234,7 +1303,7 @@
 			async function load() {
 				const fail = (msg) => {
 					$("#main").innerHTML =
-						`<div class="loading">${esc(msg)} <a href="${location.pathname}">Reload</a></div>`;
+						`<div class="loading">${esc(msg)} <a href="${location.pathname}">${t("Reload")}</a></div>`;
 				};
 				try {
 					// redirect: "manual" so an expired Cloudflare Access session shows up as a redirect
@@ -1244,7 +1313,7 @@
 						redirect: "manual",
 						cache: "no-store",
 					});
-					if (r.status === 404) return fail((await r.json()).error);
+					if (r.status === 404) return fail(t((await r.json()).error));
 					if (r.type === "opaqueredirect" || r.status === 401 || r.status === 403) {
 						// Sign-in expired: a full page load sends the browser through the Access login.
 						if (!sessionStorage.getItem("reauth")) {
@@ -1252,14 +1321,15 @@
 							location.reload();
 							return;
 						}
-						return fail("Your sign-in has expired or isn’t allowed.");
+						return fail(t("Your sign-in has expired or isn’t allowed."));
 					}
-					if (!r.ok) return fail(`Couldn’t load the questionnaires (${r.status}).`);
+					if (!r.ok)
+						return fail(t("Couldn’t load the questionnaires ({status}).", { status: r.status }));
 					S.data = await r.json();
 					sessionStorage.removeItem("reauth");
 					for (const d of S.data.decisions ?? []) S.decisions.set(d.race, d);
 					for (const i of S.data.interviews ?? []) S.interviews.set(i.race, i);
-					$("#who").textContent = S.data.viewer ? "Signed in as " + S.data.viewer : "";
+					words();
 					$("#tab-review").hidden = !inside();
 					$("#tab-interviews").hidden = !inside();
 					$("#tab-setup").hidden = !S.data.canEdit;
@@ -1268,9 +1338,83 @@
 					$("#sample").hidden = !S.data.isSample;
 					route();
 				} catch (e) {
-					fail("Couldn’t load the questionnaires. Check your connection and try again.");
+					fail(t("Couldn’t load the questionnaires. Check your connection and try again."));
 					console.error(e);
 				}
+			}
+
+			// Puts the page's fixed words, race names and questions in the chosen language.
+			function words() {
+				const L = LANGS[LANG],
+					own = L?.site ?? {},
+					say = L?.text ?? {};
+				document.documentElement.lang = LANG;
+				CFG = {
+					...SITE,
+					title: own.title || say[SITE.title] || SITE.title,
+					subtitle: own.subtitle || say[SITE.subtitle] || SITE.subtitle,
+					intro: own.intro || SITE.intro,
+					race: {
+						one: own.one || L?.races[SITE.race.one.toLowerCase()]?.[0] || SITE.race.one,
+						many: own.many || L?.races[SITE.race.one.toLowerCase()]?.[1] || SITE.race.many,
+					},
+					incumbentPrefix: own.prefix ? own.prefix + " " : SITE.incumbentPrefix,
+					incumbentTag: own.tag || say[SITE.incumbentTag] || SITE.incumbentTag,
+				};
+				document.title = `${CFG.title}: ${CFG.subtitle}`;
+				$("#title").innerHTML = `${esc(CFG.title)} <span>· ${esc(CFG.subtitle)}</span>`;
+				$("#tab-races").textContent = cap(CFG.race.many);
+				$("#tab-review").textContent = t("Final review");
+				$("#tab-interviews").textContent = t("Interviews");
+				$("#tab-setup").textContent = t("Setup");
+				$("#signout-b").textContent = t("Sign out");
+				$("#sample-t").textContent = t("Made-up sample data.");
+				$("#sample-a").textContent = t("Import your own questionnaires");
+				$("#langs").innerHTML = [
+					["en", "English"],
+					...Object.entries(LANGS).map(([k, v]) => [k, v.name]),
+				]
+					.filter(([k]) => k !== LANG)
+					.map(
+						([k, name]) =>
+							`<button class="signout" data-lang="${esc(k)}" lang="${esc(k)}">${esc(name)}</button>`,
+					)
+					.join("");
+				$("#langs")
+					.querySelectorAll("[data-lang]")
+					.forEach((b) => {
+						b.onclick = () => setLanguage(b.dataset.lang);
+					});
+				if ($("#loading")) $("#loading").textContent = t("Loading…");
+				if (!S.data) return;
+				$("#who").textContent = S.data.viewer
+					? t("Signed in as {name}", { name: S.data.viewer })
+					: "";
+				const W = S.data.wording?.[LANG];
+				for (const r of S.data.races) {
+					r.original ??= { name: r.name, short: r.short };
+					r.name = W?.races[r.id] || r.original.name;
+					r.short = W?.races[r.id] || r.original.short;
+				}
+				for (const q of S.data.questions) {
+					q.original ??= { text: q.text, label: q.label };
+					for (const k of ["text", "label"])
+						q[k] = W?.questions[q.original[k]] || say[q.original[k]] || q.original[k];
+				}
+			}
+			function setLanguage(lang) {
+				if (S.dirty && !confirmLeave()) return;
+				LANG = lang;
+				remember(lang);
+				const u = new URL(location.href);
+				if (u.searchParams.has("lang")) {
+					u.searchParams.delete("lang");
+					history.replaceState(null, "", u);
+				}
+				const y = window.scrollY;
+				words();
+				route();
+				window.scrollTo(0, y);
 			}
 
 			function raceList() {
@@ -1285,9 +1429,9 @@
 							const b = !inside()
 								? ""
 								: d?.choice
-									? `<span class="badge ${d.choice}">${d.choice === "none" ? "None" : d.picks.length}</span>`
-									: `<span class="badge open">Open</span>`;
-							return `<a href="#/race/${w.id}" class="${!onReview && cur?.id === w.id ? "on" : ""}"><span class="w">${esc(w.name)}<span class="n">${got} of ${w.candidates.length} responded</span></span>${b}</a>`;
+									? `<span class="badge ${d.choice}">${d.choice === "none" ? t("None") : d.picks.length}</span>`
+									: `<span class="badge open">${t("Open")}</span>`;
+							return `<a href="#/race/${w.id}" class="${!onReview && cur?.id === w.id ? "on" : ""}"><span class="w">${esc(w.name)}<span class="n">${t("{n} of {total} responded", { n: got, total: w.candidates.length })}</span></span>${b}</a>`;
 						})
 						.join("");
 			}
@@ -1308,10 +1452,10 @@
 				S.dirty = false;
 				S.drafts.clear();
 				const other = inside()
-					? ["/?view=public", "Public view"]
+					? ["/?view=public", t("Public view")]
 					: S.data.preview
-						? ["/", "Committee view"]
-						: ["/login", "Committee sign-in"];
+						? ["/", t("Committee view")]
+						: ["/login", t("Committee sign-in")];
 				$("#switch").href = other[0] + location.hash;
 				$("#switch").textContent = other[1];
 				$("#switch").hidden = false;
@@ -1341,7 +1485,7 @@
 							i,
 						) => `<div class="cand ${c.responded ? "" : "miss"}${inside() ? " with-face" : ""}">${inside() ? face(w, c, i) : ""}
 		<b>${c.incumbent ? `<span class="tag inc">${esc(CFG.incumbentTag)}</span>` : ""}${esc(c.name)}${ballotLink(w, c.name)}</b>
-		<small>${c.responded ? `${c.late ? '<span class="tag late">Late</span>' : ""}${c.submitted ? `Submitted ${esc(c.submitted)}` : "Answered"}` : "No questionnaire"}</small>${cashLine(w, c)}</div>`,
+		<small>${c.responded ? `${c.late ? `<span class="tag late">${t("Late")}</span>` : ""}${c.submitted ? t("Submitted {date}", { date: esc(fmtSubmitted(c.submitted)) }) : t("Answered")}` : t("No questionnaire")}</small>${cashLine(w, c)}</div>`,
 					)
 					.join("");
 
@@ -1361,7 +1505,7 @@
 					.map((b) => {
 						const id = b.kind === "choice" ? "g" + b.items[0].col : "q" + b.col;
 						const closed = S.collapsed.has(id) ? " closed" : "";
-						const head = `<div class="q-h" data-q="${id}"><span class="num">${esc(b.num || "")}</span><span class="txt">${esc(b.text)}</span><span class="tog">${closed ? "Show" : "Hide"}</span></div>`;
+						const head = `<div class="q-h" data-q="${id}"><span class="num">${esc(b.num || "")}</span><span class="txt">${esc(b.text)}</span><span class="tog">${closed ? t("Show") : t("Hide")}</span></div>`;
 						if (b.kind === "choice") {
 							const rows = b.items
 								.map(
@@ -1369,22 +1513,22 @@
 										`<tr><th>${esc(q.label)}</th>${resp
 											.map((c) => {
 												const v = c.answers[q.col] || "";
-												return `<td><span class="chip ${choiceClass(v)}">${esc(v || "—")}</span></td>`;
+												return `<td><span class="chip ${choiceClass(v)}">${esc(["Yes", "No", "Other"].includes(v) ? t(v) : v || "—")}</span></td>`;
 											})
 											.join("")}</tr>`,
 								)
 								.join("");
-							return `<section class="q${closed}">${head}<div class="q-b" style="overflow-x:auto"><table class="grid"><thead><tr><th></th>${resp.map((c) => `<th>${esc(displayName(c.name, w))}</th>`).join("")}</tr></thead><tbody>${rows}</tbody><tfoot><tr><th>Total “Yes”</th>${resp
+							return `<section class="q${closed}">${head}<div class="q-b" style="overflow-x:auto"><table class="grid"><thead><tr><th></th>${resp.map((c) => `<th>${esc(displayName(c.name, w))}</th>`).join("")}</tr></thead><tbody>${rows}</tbody><tfoot><tr><th>${t("Total “Yes”")}</th>${resp
 								.map((c) => {
 									const yes = b.items.filter((q) => c.answers[q.col] === "Yes").length;
-									return `<td><b class="tally">${yes}</b> <span class="of">of ${b.items.length}</span></td>`;
+									return `<td><b class="tally">${yes}</b> <span class="of">${t("of {total}", { total: b.items.length })}</span></td>`;
 								})
 								.join("")}</tr></tfoot></table></div></section>`;
 						}
 						const cells = resp
 							.map((c) => {
 								const v = c.answers[b.col];
-								return `<div class="ans ${v ? "" : "empty"}"><h4>${esc(displayName(c.name, w))}</h4>${v ? formatAnswer(v) : "No answer"}</div>`;
+								return `<div class="ans ${v ? "" : "empty"}"><h4>${esc(displayName(c.name, w))}</h4>${v ? `<div lang="">${formatAnswer(v)}</div>` : t("No answer")}</div>`;
 							})
 							.join("");
 						return `<section class="q${closed}">${head}<div class="q-b answers">${cells}</div></section>`;
@@ -1396,14 +1540,15 @@
 		<button class="nav-btn" id="prev" ${prev ? "" : "disabled"}>← ${prev ? esc(prev.short) : ""}</button>
 		<h2>${esc(w.name)}</h2>
 		<button class="nav-btn" id="next" ${next ? "" : "disabled"}>${next ? esc(next.short) : ""} →</button>
-		<span class="hint"><kbd>←</kbd> <kbd>→</kbd> to move between ${esc(CFG.race.many)} · ${resp.length} of ${w.candidates.length} candidates responded</span>
+		<span class="hint"><kbd>←</kbd> <kbd>→</kbd> ${t("to move between {many}", { many: esc(CFG.race.many), one: esc(CFG.race.one) })} · ${t("{n} of {total} candidates responded", { n: resp.length, total: w.candidates.length })}</span>
 	</div>
 	${!inside() && CFG.intro ? `<p class="intro">${linkify(CFG.intro)}</p>` : ""}
+	${LANG === "en" ? "" : `<p class="hint">${t("Candidates’ answers appear in the language they wrote them in.")}</p>`}
 	<div class="race-grid${inside() ? "" : " wide"}">
 		<div>
-			<div class="race-top${S.data.maps?.races.includes(w.id) ? "" : " plain"}"><div class="cands">${cands}</div>${S.data.maps?.races.includes(w.id) ? `<div><div class="map" id="map" role="img" aria-label="Map of ${esc(w.name)}"></div><p class="map-credit">${S.data.maps.credit ? `Boundary: ${esc(S.data.maps.credit)}. ` : ""}Streets: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p></div>` : ""}</div>
-			<div class="toolbar"><button class="nav-btn" id="collapse-all">Collapse all</button><button class="nav-btn" id="expand-all">Expand all</button><input type="search" id="find" class="find" placeholder="Search this ${esc(CFG.race.one)} (press /)" value="${esc(S.query)}" aria-label="Search this ${esc(CFG.race.one)}'s questions and answers"><span class="hint" id="find-count" aria-live="polite"></span></div>
-			<div id="qs">${resp.length ? qHtml : `<p class="hint">No questionnaires from this ${esc(CFG.race.one)}.</p>`}
+			<div class="race-top${S.data.maps?.races.includes(w.id) ? "" : " plain"}"><div class="cands">${cands}</div>${S.data.maps?.races.includes(w.id) ? `<div><div class="map" id="map" role="img" aria-label="${t("Map of {name}", { name: esc(w.name) })}"></div><p class="map-credit">${S.data.maps.credit ? t("Boundary: {credit}.", { credit: esc(S.data.maps.credit) }) + " " : ""}${t("Streets:")} © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p></div>` : ""}</div>
+			<div class="toolbar"><button class="nav-btn" id="collapse-all">${t("Collapse all")}</button><button class="nav-btn" id="expand-all">${t("Expand all")}</button><input type="search" id="find" class="find" placeholder="${t("Search this {one} (press /)", { one: esc(CFG.race.one) })}" value="${esc(S.query)}" aria-label="${t("Search this {one}’s questions and answers", { one: esc(CFG.race.one) })}"><span class="hint" id="find-count" aria-live="polite"></span></div>
+			<div id="qs">${resp.length ? qHtml : `<p class="hint">${t("No questionnaires from this {one}.", { one: esc(CFG.race.one) })}</p>`}
 			${moneySection(w)}
 			${resultsSection(w)}</div>
 		</div>
@@ -1425,8 +1570,8 @@
 								if (sec.classList.contains("closed")) S.collapsed.add(id);
 								else S.collapsed.delete(id);
 								h.querySelector(".tog").textContent = sec.classList.contains("closed")
-									? "Show"
-									: "Hide";
+									? t("Show")
+									: t("Hide");
 							}),
 					);
 				$("#collapse-all").onclick = () => {
@@ -1439,10 +1584,10 @@
 					S.collapsed.clear();
 					renderKeepScroll(w);
 				};
-				let t;
+				let typing;
 				$("#find").oninput = (e) => {
-					clearTimeout(t);
-					t = setTimeout(() => {
+					clearTimeout(typing);
+					typing = setTimeout(() => {
 						S.query = e.target.value;
 						applySearch();
 					}, 150);
@@ -1547,7 +1692,7 @@
 					});
 				} catch (e) {
 					console.error(e);
-					box.outerHTML = '<p class="hint">The map didn’t load.</p>';
+					box.outerHTML = `<p class="hint">${t("The map didn’t load.")}</p>`;
 				}
 			}
 
@@ -1558,8 +1703,9 @@
 			function cashLine(w, c) {
 				const cms = raceFinance(w, c);
 				if (!cms) return "";
-				if (!cms.length) return '<span class="cash">No campaign committee</span>';
-				return `<span class="cash">≈${usdShort(cms.reduce((n, cm) => n + cashEstimate(cm), 0))} cash on hand</span>`;
+				if (!cms.length) return `<span class="cash">${t("No campaign committee")}</span>`;
+				const amount = usdShort(cms.reduce((n, cm) => n + cashEstimate(cm), 0));
+				return `<span class="cash">${t("≈{amount} cash on hand", { amount })}</span>`;
 			}
 
 			function moneySection(w) {
@@ -1574,61 +1720,68 @@
 						: [{ c, name, cm: null }];
 				});
 				const closed = S.collapsed.has("money") ? " closed" : "";
-				const head = `<div class="q-h" data-q="money"><span class="num">$</span><span class="txt">${esc(F.title)}</span><span class="tog">${closed ? "Show" : "Hide"}</span></div>`;
+				const head = `<div class="q-h" data-q="money"><span class="num">$</span><span class="txt">${esc(t(F.title))}</span><span class="tog">${closed ? t("Show") : t("Hide")}</span></div>`;
 				const cell = (col, f) => {
-					if (!col.cm) return `<td class="none">${f === "cash" ? "No committee on file" : ""}</td>`;
+					if (!col.cm)
+						return `<td class="none">${f === "cash" ? t("No committee on file") : ""}</td>`;
 					return `<td>${f(col.cm)}</td>`;
 				};
 				const amt = (n, sub) =>
 					`<span class="amt">${usd(n)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}`;
 				const noReport = (cm) =>
-					`<span class="sub">No report yet (committee formed ${esc(fmtDate(cm.formed))})</span>`;
+					`<span class="sub">${t("No report yet (committee formed {date})", { date: esc(fmtDate(cm.formed)) })}</span>`;
 				const rows = [
 					[
-						"Estimated cash on hand",
+						t("Estimated cash on hand"),
 						"cash",
 						(cm) =>
 							amt(
 								cashEstimate(cm),
 								cm.report
-									? "Funds available plus large contributions since"
-									: "Large contributions only",
+									? t("Funds available plus large contributions since")
+									: t("Large contributions only"),
 							),
 					],
 					[
-						"Funds available",
+						t("Funds available"),
 						null,
 						(cm) =>
 							cm.report
 								? amt(
 										cm.report.fundsAvailable,
-										`${cm.report.type} report, ${fmtDate(cm.report.end)}`,
+										t("{type} report, {date}", {
+											type: t(cm.report.type),
+											date: fmtDate(cm.report.end),
+										}),
 									)
 								: noReport(cm),
 					],
 					[
-						F.largeLabel,
+						t(F.largeLabel),
 						null,
 						(cm) =>
 							amt(
 								cm.largeSince.total,
-								`${cm.largeSince.count} gift${cm.largeSince.count === 1 ? "" : "s"} after ${fmtDate(cm.largeSince.after)}`,
+								t(cm.largeSince.count === 1 ? "1 gift after {date}" : "{n} gifts after {date}", {
+									n: cm.largeSince.count,
+									date: fmtDate(cm.largeSince.after),
+								}),
 							),
 					],
 					[
-						"Biggest recent donors",
+						t("Biggest recent donors"),
 						null,
 						(cm) =>
 							cm.largeSince.top.length
 								? `<ul>${cm.largeSince.top.map((d) => `<li>${esc(d.donor)}: ${usd(d.amount)}</li>`).join("")}</ul>`
-								: '<span class="sub">None reported</span>',
+								: `<span class="sub">${t("None reported")}</span>`,
 					],
-					["Raised in last report", null, (cm) => (cm.report ? amt(cm.report.raised) : "")],
-					["Spent in last report", null, (cm) => (cm.report ? amt(cm.report.spent) : "")],
-					["Debts", null, (cm) => (cm.report ? amt(cm.report.debts) : "")],
-					[F.raisedSinceLabel, null, (cm) => (cm.report ? amt(cm.raisedSinceStart) : "")],
+					[t("Raised in last report"), null, (cm) => (cm.report ? amt(cm.report.raised) : "")],
+					[t("Spent in last report"), null, (cm) => (cm.report ? amt(cm.report.spent) : "")],
+					[t("Debts"), null, (cm) => (cm.report ? amt(cm.report.debts) : "")],
+					[t(F.raisedSinceLabel), null, (cm) => (cm.report ? amt(cm.raisedSinceStart) : "")],
 					[
-						"Committee",
+						t("Committee"),
 						null,
 						(cm) =>
 							`<a href="${esc(cm.url)}" target="_blank" rel="noopener noreferrer">${esc(cm.name)}</a>`,
@@ -1640,8 +1793,8 @@
 							`<tr><th>${esc(label)}</th>${cols.map((col) => cell(col, key === "cash" && !col.cm ? "cash" : f)).join("")}</tr>`,
 					)
 					.join("");
-				return `<section class="q${closed}">${head}<div class="q-b"><div style="overflow-x:auto"><table class="grid money"><thead><tr><th></th>${cols.map((col) => `<th>${esc(col.name)}${col.c.responded ? "" : '<span class="sub">No questionnaire</span>'}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
-	<p class="money-note">Filings through ${esc(fmtDate(F.asOf))}. ${esc(F.note)}</p></div></section>`;
+				return `<section class="q${closed}">${head}<div class="q-b"><div style="overflow-x:auto"><table class="grid money"><thead><tr><th></th>${cols.map((col) => `<th>${esc(col.name)}${col.c.responded ? "" : `<span class="sub">${t("No questionnaire")}</span>`}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
+	<p class="money-note">${t("Filings through {date}.", { date: esc(fmtDate(F.asOf)) })} ${esc(t(F.note))}</p></div></section>`;
 			}
 
 			// Whether a past candidate is running again in this race: same last name, and a
@@ -1675,7 +1828,7 @@
 				const rounds = E?.races?.[w.id];
 				if (!rounds?.length) return "";
 				const closed = S.collapsed.has("past") ? " closed" : "";
-				const head = `<div class="q-h" data-q="past"><span class="num">↺</span><span class="txt">${esc(E.title)}</span><span class="tog">${closed ? "Show" : "Hide"}</span></div>`;
+				const head = `<div class="q-h" data-q="past"><span class="num">↺</span><span class="txt">${esc(t(E.title))}</span><span class="tog">${closed ? t("Show") : t("Hide")}</span></div>`;
 				// Every round but the last was followed by another, so its leader didn't win yet.
 				const round = ({ title, rows }, i) => {
 					const final = i === rounds.length - 1;
@@ -1685,14 +1838,24 @@
 					const pct = (x) => x.pct ?? (total ? (100 * x.votes) / total : 0);
 					const margin =
 						a && b
-							? `${esc(a.name)} ${final ? "won" : "led"} by <b>${(a.votes - b.votes).toLocaleString("en-US")} votes</b> (${(pct(a) - pct(b)).toFixed(1)} points) over ${esc(b.name)}.`
+							? t(
+									final
+										? "{a} won by <b>{votes} votes</b> ({points} points) over {b}."
+										: "{a} led by <b>{votes} votes</b> ({points} points) over {b}.",
+									{
+										a: esc(a.name),
+										b: esc(b.name),
+										votes: (a.votes - b.votes).toLocaleString(locale()),
+										points: (pct(a) - pct(b)).toFixed(1),
+									},
+								)
 							: a
-								? `${esc(a.name)} ran unopposed.`
+								? t("{a} ran unopposed.", { a: esc(a.name) })
 								: "";
-					return `<div class="round"><h4>${esc(title)}</h4><table>${sorted.map((x, j) => `<tr class="${j === 0 && final ? "win" : ""}"><td>${esc(x.name)}${x.incumbent ? ' <span class="sub-inc">(then incumbent)</span>' : ""}${runningAgain(w, x.name) ? ` <span class="tag run">Running in ${esc(CFG.electionYear)}</span>` : ""}</td><td class="n">${x.votes.toLocaleString("en-US")}</td><td class="n">${pct(x).toFixed(1)}%</td></tr>`).join("")}</table><p class="margin">${margin}</p></div>`;
+					return `<div class="round"><h4>${esc(t(title))}</h4><table>${sorted.map((x, j) => `<tr class="${j === 0 && final ? "win" : ""}"><td>${esc(x.name)}${x.incumbent ? ` <span class="sub-inc">${t("(then incumbent)")}</span>` : ""}${runningAgain(w, x.name) ? ` <span class="tag run">${t("Running in {year}", { year: esc(CFG.electionYear) })}</span>` : ""}</td><td class="n">${x.votes.toLocaleString(locale())}</td><td class="n">${pct(x).toFixed(1)}%</td></tr>`).join("")}</table><p class="margin">${margin}</p></div>`;
 				};
 				return `<section class="q${closed}">${head}<div class="q-b"><div class="past">${rounds.map(round).join("")}</div>
-	<p class="money-note">${esc(E.note)} Source: <a href="${esc(E.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(E.source)}</a>.</p></div></section>`;
+	<p class="money-note">${esc(t(E.note))} ${t("Source:")} <a href="${esc(E.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(t(E.source))}</a>.</p></div></section>`;
 			}
 
 			// Search within a race: hide every question that doesn't contain the text, keep the
@@ -1713,7 +1876,7 @@
 						sec.classList.add("closed");
 						delete sec.dataset.searchOpened;
 						const tog = sec.querySelector(".tog");
-						if (tog) tog.textContent = "Show";
+						if (tog) tog.textContent = t("Show");
 					}
 					sec.hidden = false;
 					if (!q) continue;
@@ -1752,7 +1915,7 @@
 							sec.classList.remove("closed");
 							sec.dataset.searchOpened = "1";
 							const tog = sec.querySelector(".tog");
-							if (tog) tog.textContent = "Hide";
+							if (tog) tog.textContent = t("Hide");
 						}
 					} else sec.hidden = true;
 				}
@@ -1760,8 +1923,8 @@
 				if (c)
 					c.textContent = q
 						? hits
-							? `${hits} match${hits === 1 ? "" : "es"} in ${shown} question${shown === 1 ? "" : "s"}`
-							: "No matches here"
+							? `${t(hits === 1 ? "1 match" : "{n} matches", { n: hits })} ${t(shown === 1 ? "in 1 question" : "in {n} questions", { n: shown })}`
+							: t("No matches here")
 						: "";
 			}
 
@@ -1787,19 +1950,19 @@
 					`<label class="opt"><input type="radio" name="choice" value="${v}" ${d.choice === v ? "checked" : ""} ${v === "endorse" && !max ? "disabled" : ""}> ${CHOICE_LABEL[v]}</label>`;
 				const missing = w.candidates.filter((c) => !c.eligible).map((c) => displayName(c.name, w));
 				return `<aside class="slate" id="slate">
-		<h3>Committee vote</h3>
-		<p class="sub">Record the committee's decision for ${esc(w.name)}. ${limit === 1 ? "You can endorse one candidate." : `You can endorse up to ${limit} candidates.`}${CFG.requireQuestionnaire ? ` Only candidates who submitted a questionnaire can be endorsed${missing.length ? `, so ${esc(missing.join(", "))} can't be chosen` : ""}.` : ""}</p>
-		<p class="editnote ${S.data.canEdit ? "can" : "cant"}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z"/></svg><span>${S.data.canEdit ? "Only editors can change this. You’re one of them." : "Only editors can change this. You can view it."}${S.data.canEdit ? ` <a href="/setup#rules">Change the rules</a>` : ""}</span></p>
+		<h3>${t("Committee vote")}</h3>
+		<p class="sub">${t("Record the committee’s decision for {name}.", { name: esc(w.name) })} ${limit === 1 ? t("You can endorse one candidate.") : t("You can endorse up to {n} candidates.", { n: limit })}${CFG.requireQuestionnaire ? ` ${missing.length ? t("Only candidates who submitted a questionnaire can be endorsed, so you can’t choose {names}.", { names: esc(missing.join(", ")) }) : t("Only candidates who submitted a questionnaire can be endorsed.")}` : ""}</p>
+		<p class="editnote ${S.data.canEdit ? "can" : "cant"}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z"/></svg><span>${S.data.canEdit ? t("Only editors can change this. You’re one of them.") : t("Only editors can change this. You can view it.")}${S.data.canEdit ? ` <a href="/setup#rules">${t("Change the rules")}</a>` : ""}</span></p>
 		<fieldset class="slate-f"${S.data.canEdit ? "" : " disabled"}>
 		<div class="opts">${radio("none")}${radio("endorse")}</div>
-		<div id="picks"><p class="sub">${max === 1 ? "Choose one candidate." : `Choose up to ${max} candidates.`}</p><div class="opts">${picks}</div></div>
-		<label class="f" for="vote">Vote count (optional)</label>
-		<input type="text" id="vote" placeholder="For example, 6–1 with 1 abstaining" value="${esc(d.vote)}">
-		<label class="f" for="notes">Notes (optional)</label>
-		<textarea id="notes" placeholder="Reasons, conditions, follow-ups">${esc(d.notes)}</textarea>
-		<button class="save" id="save" disabled>Save decision</button>
+		<div id="picks"><p class="sub">${max === 1 ? t("Choose one candidate.") : t("Choose up to {n} candidates.", { n: max })}</p><div class="opts">${picks}</div></div>
+		<label class="f" for="vote">${t("Vote count (optional)")}</label>
+		<input type="text" id="vote" placeholder="${t("For example, 6–1 with 1 abstaining")}" value="${esc(d.vote)}">
+		<label class="f" for="notes">${t("Notes (optional)")}</label>
+		<textarea id="notes" placeholder="${t("Reasons, conditions, follow-ups")}">${esc(d.notes)}</textarea>
+		<button class="save" id="save" disabled>${t("Save decision")}</button>
 		</fieldset>
-		<div class="stamp" id="stamp">${d.updated_at ? `Saved by ${esc(d.updated_by)}, ${esc(fmtTime(d.updated_at))}` : "Not decided yet"}</div>
+		<div class="stamp" id="stamp">${d.updated_at ? t("Saved by {name}, {time}", { name: esc(d.updated_by), time: esc(fmtTime(d.updated_at)) }) : t("Not decided yet")}</div>
 	</aside>`;
 			}
 
@@ -1820,9 +1983,9 @@
 				};
 				const valid = () =>
 					!choice()
-						? "Choose no endorsement or endorse."
+						? t("Choose no endorsement or endorse.")
 						: choice() === "endorse" && !picked().length
-							? "Choose a candidate."
+							? t("Choose a candidate.")
 							: "";
 				boxes.forEach((b) =>
 					b.addEventListener("input", () => {
@@ -1835,7 +1998,7 @@
 					const v = valid();
 					save.disabled = !!v;
 					stamp.className = "stamp dirty";
-					stamp.textContent = v || "Unsaved changes";
+					stamp.textContent = v || t("Unsaved changes");
 				};
 				sync();
 				$("#slate")
@@ -1844,7 +2007,7 @@
 				save.onclick = async () => {
 					save.disabled = true;
 					stamp.className = "stamp";
-					stamp.textContent = "Saving…";
+					stamp.textContent = t("Saving…");
 					try {
 						const r = await fetch("/api/decisions/" + w.id, {
 							method: "PUT",
@@ -1861,11 +2024,14 @@
 						if (!r.ok) throw new Error(body.error || "Error " + r.status);
 						S.decisions.set(w.id, body);
 						S.dirty = false;
-						stamp.textContent = `Saved by ${body.updated_by}, ${fmtTime(body.updated_at)}`;
+						stamp.textContent = t("Saved by {name}, {time}", {
+							name: body.updated_by,
+							time: fmtTime(body.updated_at),
+						});
 						raceList();
 					} catch (e) {
 						stamp.className = "stamp err";
-						stamp.textContent = "Didn't save: " + e.message;
+						stamp.textContent = t("Didn’t save: {why}", { why: t(e.message) });
 						save.disabled = false;
 					}
 				};
@@ -1888,14 +2054,14 @@
 					!S.data.canEdit || S.data.isSample
 						? ""
 						: has
-							? `<button type="button" data-unphoto="${i}" aria-label="Remove the photo of ${esc(c.name)}">Remove</button>`
-							: `<label>Add photo<input type="file" accept="image/*" data-photo="${i}" aria-label="Add a photo of ${esc(c.name)}"></label>`;
+							? `<button type="button" data-unphoto="${i}" aria-label="${t("Remove the photo of {name}", { name: esc(c.name) })}">${t("Remove")}</button>`
+							: `<label>${t("Add photo")}<input type="file" accept="image/*" data-photo="${i}" aria-label="${t("Add a photo of {name}", { name: esc(c.name) })}"></label>`;
 				return `<div class="face-box">${picture}${controls}</div>`;
 			}
 			// Shrinks a picture to a small square. Faces are usually near the top, so tall ones keep it.
 			async function squareJpeg(file) {
 				const img = await createImageBitmap(file).catch(() => {
-					throw new Error("That file isn’t a picture this browser can read. Try a JPEG or PNG.");
+					throw new Error(t("That file isn’t a picture this browser can read. Try a JPEG or PNG."));
 				});
 				const side = Math.min(img.width, img.height);
 				const canvas = document.createElement("canvas");
@@ -1929,14 +2095,14 @@
 			}
 			function wirePhotos(w) {
 				const save = async (i, image) => {
-					if (S.dirty) return window.alert("Save or undo your changes to the decision first.");
+					if (S.dirty) return window.alert(t("Save or undo your changes to the decision first."));
 					try {
 						const name = w.candidates[i].name;
 						const body = { race: w.id, name, image: image && (await squareJpeg(image)) };
 						S.data.photos = (await send("photo", body)).photos;
 						renderKeepScroll(w);
 					} catch (e) {
-						window.alert(e.message);
+						window.alert(t(e.message));
 					}
 				};
 				document.querySelectorAll("[data-photo]").forEach((el) => {
@@ -1954,9 +2120,14 @@
 				const list = S.data.races.filter((w) => S.interviews.get(w.id)?.candidates.length);
 				const people = list.reduce((n, w) => n + S.interviews.get(w.id).candidates.length, 0);
 				const staffed = () =>
-					`${list.filter((w) => S.interviews.get(w.id).participants).length} of ${list.length}`;
+					t("{n} of {total}", {
+						n: list.filter((w) => S.interviews.get(w.id).participants).length,
+						total: list.length,
+					});
 				const stampOf = (i) =>
-					i.updated_at ? `Saved by ${i.updated_by}, ${fmtTime(i.updated_at)}` : "";
+					i.updated_at
+						? t("Saved by {name}, {time}", { name: i.updated_by, time: fmtTime(i.updated_at) })
+						: "";
 				const rows = list
 					.map((w) => {
 						const i = S.interviews.get(w.id),
@@ -1965,14 +2136,14 @@
 						const names = i.candidates
 							.map(
 								(n) =>
-									`<li><b>${esc(displayName(n, w))}${ballotLink(w, n)}</b>${edit ? ` <button type="button" class="iv-x" data-race="${w.id}" data-name="${esc(n)}" aria-label="Remove ${esc(n)} from the interview list">Remove</button>` : ""}</li>`,
+									`<li><b>${esc(displayName(n, w))}${ballotLink(w, n)}</b>${edit ? ` <button type="button" class="iv-x" data-race="${w.id}" data-name="${esc(n)}" aria-label="${t("Remove {name} from the interview list", { name: esc(n) })}">${t("Remove")}</button>` : ""}</li>`,
 							)
 							.join("");
 						const box = edit
-							? `<textarea data-race="${w.id}" aria-label="Who’s taking part in the ${esc(w.name)} interviews" placeholder="Names, one per line">${esc(draft ?? i.participants)}</textarea><button type="button" class="nav-btn iv-save" data-race="${w.id}" ${draft === undefined ? "disabled" : ""}>Save names</button> <span class="stamp${draft === undefined ? "" : " dirty"}" data-stamp="${w.id}" role="status">${draft === undefined ? esc(stampOf(i)) : "Unsaved changes"}</span>`
-							: `<div class="pre">${i.participants ? esc(i.participants) : "Nobody yet"}</div>`;
+							? `<textarea data-race="${w.id}" aria-label="${t("Who’s taking part in the interviews for {name}", { name: esc(w.name) })}" placeholder="${t("Names, one per line")}">${esc(draft ?? i.participants)}</textarea><button type="button" class="nav-btn iv-save" data-race="${w.id}" ${draft === undefined ? "disabled" : ""}>${t("Save names")}</button> <span class="stamp${draft === undefined ? "" : " dirty"}" data-stamp="${w.id}" role="status">${draft === undefined ? esc(stampOf(i)) : t("Unsaved changes")}</span>`
+							: `<div class="pre">${i.participants ? esc(i.participants) : t("Nobody yet")}</div>`;
 						return `<tr><td class="race"><a href="#/race/${w.id}">${esc(w.short)}</a></td><td><ul class="iv-who">${names}</ul></td>
-							<td>${d?.choice ? `<span class="badge ${d.choice}">${CHOICE_LABEL[d.choice]}</span>` : '<span class="badge open">Not decided</span>'}${d?.notes ? `<div class="pre">${esc(d.notes)}</div>` : ""}</td><td>${box}</td></tr>`;
+							<td>${d?.choice ? `<span class="badge ${d.choice}">${CHOICE_LABEL[d.choice]}</span>` : `<span class="badge open">${t("Not decided")}</span>`}${d?.notes ? `<div class="pre">${esc(d.notes)}</div>` : ""}</td><td>${box}</td></tr>`;
 					})
 					.join("");
 				const add = S.data.races
@@ -1989,11 +2160,11 @@
 					})
 					.join("");
 				main.innerHTML = `<div class="review">
-		<h2>Interviews</h2>
-		<p class="hint">Who you’re interviewing in each ${esc(one)}, and who from your group is taking part. ${edit ? `Type names in the last column, then save each ${esc(one)}.` : "Only editors can change this page."}</p>
-		<div class="stats"><div class="stat"><b>${people}</b><span>candidates to interview</span></div><div class="stat"><b id="iv-staffed">${staffed()}</b><span>${esc(CFG.race.many)} with interviewers</span></div></div>
-		<div class="toolbar">${edit ? `<label>Add to the list <select id="iv-add"><option value="">Choose a candidate…</option>${add}</select></label>` : ""}<button class="nav-btn" onclick="window.print()">Print</button><span class="stamp" id="iv-msg" role="status"></span></div>
-		${list.length ? `<div style="overflow-x:auto"><table class="rev iv"><thead><tr><th>${esc(cap(one))}</th><th>Interview</th><th>Decision and notes</th><th>Who’s taking part</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">Nobody is on the interview list yet.</p>'}
+		<h2>${t("Interviews")}</h2>
+		<p class="hint">${t("Who you’re interviewing in each {one}, and who from your group is taking part.", { one: esc(one) })} ${edit ? t("Type names in the last column, then save each {one}.", { one: esc(one) }) : t("Only editors can change this page.")}</p>
+		<div class="stats"><div class="stat"><b>${people}</b><span>${t("candidates to interview")}</span></div><div class="stat"><b id="iv-staffed">${staffed()}</b><span>${t("{many} with interviewers", { many: esc(CFG.race.many) })}</span></div></div>
+		<div class="toolbar">${edit ? `<label>${t("Add to the list")} <select id="iv-add"><option value="">${t("Choose a candidate…")}</option>${add}</select></label>` : ""}<button class="nav-btn" onclick="window.print()">${t("Print")}</button><span class="stamp" id="iv-msg" role="status"></span></div>
+		${list.length ? `<div style="overflow-x:auto"><table class="rev iv"><thead><tr><th>${esc(cap(one))}</th><th>${t("Interview")}</th><th>${t("Decision and notes")}</th><th>${t("Who’s taking part")}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="hint">${t("Nobody is on the interview list yet.")}</p>`}
 		${ballotNote(list.flatMap((w) => S.interviews.get(w.id).candidates.map((n) => [w, n])))}
 	</div>`;
 				if (!edit) return;
@@ -2011,7 +2182,7 @@
 						window.scrollTo(0, y);
 					} catch (e) {
 						$("#iv-msg").className = "stamp err";
-						$("#iv-msg").textContent = "Didn’t save: " + e.message;
+						$("#iv-msg").textContent = t("Didn’t save: {why}", { why: t(e.message) });
 						$("#iv-add").value = "";
 					}
 				};
@@ -2028,22 +2199,22 @@
 							S.interviews.get(b.dataset.race).candidates.filter((n) => n !== b.dataset.name),
 						);
 				});
-				main.querySelectorAll(".iv textarea").forEach((t) => {
-					const race = t.dataset.race,
+				main.querySelectorAll(".iv textarea").forEach((area) => {
+					const race = area.dataset.race,
 						button = main.querySelector(`.iv-save[data-race="${race}"]`),
 						stamp = main.querySelector(`[data-stamp="${race}"]`);
-					t.addEventListener("input", () => {
-						S.drafts.set(race, t.value);
+					area.addEventListener("input", () => {
+						S.drafts.set(race, area.value);
 						S.dirty = true;
 						button.disabled = false;
 						stamp.className = "stamp dirty";
-						stamp.textContent = "Unsaved changes";
+						stamp.textContent = t("Unsaved changes");
 					});
 					button.onclick = async () => {
-						const sent = t.value;
+						const sent = area.value;
 						button.disabled = true;
 						stamp.className = "stamp";
-						stamp.textContent = "Saving…";
+						stamp.textContent = t("Saving…");
 						try {
 							const saved = await put(race, { participants: sent });
 							$("#iv-staffed").textContent = staffed();
@@ -2053,7 +2224,7 @@
 							stamp.textContent = stampOf(saved);
 						} catch (e) {
 							stamp.className = "stamp err";
-							stamp.textContent = "Didn’t save: " + e.message;
+							stamp.textContent = t("Didn’t save: {why}", { why: t(e.message) });
 							button.disabled = false;
 						}
 					};
@@ -2078,7 +2249,7 @@
 										.join("<br>");
 						return `<tr class="${d?.choice ? "" : "undecided"}">
 			<td class="race"><a href="#/race/${w.id}">${esc(w.short)}</a></td>
-			<td>${d?.choice ? `<span class="badge ${d.choice}">${CHOICE_LABEL[d.choice]}</span>` : '<span class="badge open">Not decided</span>'}</td>
+			<td>${d?.choice ? `<span class="badge ${d.choice}">${CHOICE_LABEL[d.choice]}</span>` : `<span class="badge open">${t("Not decided")}</span>`}</td>
 			<td class="picks">${d?.choice ? picks : ""}</td>
 			<td>${esc(d?.vote)}</td>
 			<td style="white-space:pre-wrap">${esc(d?.notes)}</td>
@@ -2086,15 +2257,15 @@
 					})
 					.join("");
 				$("#main").innerHTML = `<div class="review">
-		<h2>Final review</h2>
-		<p class="hint">The committee's decision for every ${esc(CFG.race.one)}. Questionnaires as of ${esc(S.data.generated)}.</p>
+		<h2>${t("Final review")}</h2>
+		<p class="hint">${t("The committee’s decision for every {one}. Questionnaires as of {date}.", { one: esc(CFG.race.one), date: esc(fmtWritten(S.data.generated, { dateStyle: "medium" })) })}</p>
 		<div class="stats">
-			<div class="stat"><b>${ds.length} of ${ws.length}</b><span>${esc(CFG.race.many)} decided</span></div>
-			<div class="stat"><b>${endorsed}</b><span>candidates on the slate</span></div>
-						<div class="stat"><b>${ds.filter((d) => d.choice === "none").length}</b><span>${esc(CFG.race.many)} with no endorsement</span></div>
+			<div class="stat"><b>${t("{n} of {total}", { n: ds.length, total: ws.length })}</b><span>${t("{many} decided", { many: esc(CFG.race.many) })}</span></div>
+			<div class="stat"><b>${endorsed}</b><span>${t("candidates on the slate")}</span></div>
+						<div class="stat"><b>${ds.filter((d) => d.choice === "none").length}</b><span>${t("{many} with no endorsement", { many: esc(CFG.race.many) })}</span></div>
 		</div>
-		<div class="toolbar"><label><input type="checkbox" id="only-open" ${onlyOpen ? "checked" : ""}> Show only ${esc(CFG.race.many)} not decided yet</label><button class="nav-btn" onclick="window.print()">Print</button>${S.data.canEdit ? `<a class="nav-btn" href="/api/setup/decisions" download>Download spreadsheet</a><a class="nav-btn" href="/api/setup/backup" download title="Settings, answers, maps, decisions and every past version">Download full backup</a>` : ""}</div>
-		<table class="rev"><thead><tr><th>${esc(cap(CFG.race.one))}</th><th>Decision</th><th>Slate</th><th>Vote</th><th>Notes</th><th>Last saved</th></tr></thead><tbody>${rows}</tbody></table>
+		<div class="toolbar"><label><input type="checkbox" id="only-open" ${onlyOpen ? "checked" : ""}> ${t("Show only {many} not decided yet", { many: esc(CFG.race.many) })}</label><button class="nav-btn" onclick="window.print()">${t("Print")}</button>${S.data.canEdit ? `<a class="nav-btn" href="/api/setup/decisions" download>${t("Download spreadsheet")}</a><a class="nav-btn" href="/api/setup/backup" download >${t("Download full backup")}</a>` : ""}</div>
+		<table class="rev"><thead><tr><th>${esc(cap(CFG.race.one))}</th><th>${t("Decision")}</th><th>${t("Slate")}</th><th>${t("Vote")}</th><th>${t("Notes")}</th><th>${t("Last saved")}</th></tr></thead><tbody>${rows}</tbody></table>
 		${ballotNote(shown.flatMap((w) => slateOf(w).map((p) => [w, p])))}
 	</div>`;
 				$("#only-open").onchange = (e) => {
@@ -2109,7 +2280,7 @@
 				location.hash = hash;
 			}
 			function confirmLeave() {
-				return window.confirm("You have unsaved changes. Leave without saving?");
+				return window.confirm(t("You have unsaved changes. Leave without saving?"));
 			}
 
 			let lastHash = location.hash;
@@ -2142,9 +2313,8 @@
 			});
 			document.documentElement.style.setProperty("--primary", CFG.colors.primary);
 			document.documentElement.style.setProperty("--accent", CFG.colors.accent);
-			document.title = `${CFG.title}: ${CFG.subtitle}`;
-			$("#title").innerHTML = `${esc(CFG.title)} <span>· ${esc(CFG.subtitle)}</span>`;
-			$("#tab-races").textContent = cap(CFG.race.many);
+			LANG = firstLanguage();
+			words();
 			load();
 		</script>
 	</body>

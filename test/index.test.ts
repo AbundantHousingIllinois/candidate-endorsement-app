@@ -148,7 +148,7 @@ describe("what each group sees", () => {
 		await call("/api/setup/public", cookie, { on: true });
 		for (const who of [member, ""]) {
 			const d = await read(call("/api/data", who));
-			expect(Object.keys(d).sort()).toEqual(["maps", "questions", "races", "role"]);
+			expect(Object.keys(d).sort()).toEqual(["maps", "questions", "races", "role", "wording"]);
 			for (const r of d.races) {
 				expect(Object.keys(r).sort()).toEqual(["candidates", "id", "name", "short"]);
 				for (const c of r.candidates)
@@ -529,5 +529,55 @@ describe("endorsement rules", () => {
 		);
 		expect(tight.broken).toEqual(["1st District", "2nd District"]);
 		expect((await read(call("/api/data", cookie))).decisions).toHaveLength(2);
+	});
+});
+
+describe("languages", () => {
+	const es = {
+		languages: ["es", "xx"],
+		siteWords: { es: { title: "Vecinos", nonsense: "x" }, xx: { title: "x" } },
+		wording: {
+			es: { races: { 1: "Primer distrito" }, questions: { "Why run?": "¿Por qué?", Gone: "x" } },
+		},
+	};
+	it("offers Spanish, with the editors' own names first", async () => {
+		const { cookie } = await claim();
+		await importSmall(cookie);
+		const member = cookieOf(await login(await password(cookie, "member")));
+		expect((await read(call("/api/data", member))).wording).toEqual({});
+		const saved = await read(call("/api/setup/languages", cookie, es));
+		expect(saved.languages).toEqual(["es"]);
+		expect(saved.siteWords).toEqual({ es: { title: "Vecinos" } });
+		const { wording, races } = await read(call("/api/data", member));
+		expect(wording.es).toEqual({
+			races: { 1: "Primer distrito", 2: "Distrito 2" },
+			questions: { "Why run?": "¿Por qué?" },
+		});
+		expect(races[0].name).toBe("1st District");
+		expect((await call("/api/setup/languages", member, es)).status).toBe(403);
+	});
+	it("gives the sign-in page Spanish words, but no questions or race names", async () => {
+		const { cookie } = await claim();
+		await importSmall(cookie);
+		await call("/api/setup/languages", cookie, es);
+		const page = await (await call("/")).text();
+		expect(page).toContain("Contraseña");
+		expect(page).toContain("Vecinos");
+		expect(page).not.toMatch(/Primer distrito|¿Por qué\?/);
+	});
+	it("keeps the wording through other saves, a new import and a restore", async () => {
+		const { cookie } = await claim();
+		await importSmall(cookie);
+		await call("/api/setup/languages", cookie, es);
+		await call("/api/setup/settings", cookie, { title: "Neighbors" });
+		await importSmall(cookie);
+		const backup = await read(call("/api/setup/backup", cookie));
+		await deleteEverything();
+		const again = await claim();
+		await call("/api/setup/restore", again.cookie, { backup });
+		const setup = await read(call("/api/setup", again.cookie));
+		expect(setup.settings).toMatchObject({ title: "Neighbors", languages: ["es"] });
+		expect(setup.settings.siteWords.es.title).toBe("Vecinos");
+		expect(setup.wording.es.races[1]).toBe("Primer distrito");
 	});
 });
