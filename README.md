@@ -15,7 +15,7 @@ _These candidates are made up. The district boundary is real._
 - **Compare answers.** Every candidate in a race appears side by side, and you can search what they wrote.
 - **See the district.** Each race can have a street map with its boundary.
 - **Record a decision.** Save the endorsement, the vote count and private notes about why. You decide how many candidates you can endorse in a race.
-- **Offer it in Spanish.** Readers can switch languages, and you can write your own Spanish titles, race names and questions.
+- **Offer it in Spanish (machine-translated, not yet reviewed).** It's off until you turn it on. Have a fluent speaker check the wording first.
 - **Plan interviews.** List who to talk to, and who from your group will be there.
 - **Check everything at the end.** One page shows every decision, and every race that's still open.
 
