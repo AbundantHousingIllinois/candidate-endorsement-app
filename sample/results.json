@@ -1,0 +1,57 @@
+{
+	"title": "2023 election results",
+	"source": "Made-up results",
+	"sourceUrl": "https://example.com/results",
+	"note": "Rounds are listed in order; the last one decided the race.",
+	"races": {
+		"1": [
+			{
+				"title": "General election, 2023",
+				"rows": [
+					{
+						"name": "Clover Meadowlark",
+						"incumbent": false,
+						"votes": 4210
+					},
+					{
+						"name": "Linden Oldfield",
+						"incumbent": true,
+						"votes": 3980
+					},
+					{
+						"name": "Hazel Thicketson",
+						"incumbent": false,
+						"votes": 1105
+					}
+				]
+			},
+			{
+				"title": "Runoff, 2023",
+				"rows": [
+					{
+						"name": "Clover Meadowlark",
+						"incumbent": false,
+						"votes": 5320
+					},
+					{
+						"name": "Linden Oldfield",
+						"incumbent": true,
+						"votes": 4875
+					}
+				]
+			}
+		],
+		"2": [
+			{
+				"title": "General election, 2023",
+				"rows": [
+					{
+						"name": "Ash Birchgrove",
+						"incumbent": true,
+						"votes": 6120
+					}
+				]
+			}
+		]
+	}
+}

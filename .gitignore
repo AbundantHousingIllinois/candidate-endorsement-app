@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.cloudflare/
+.wrangler/
+.cache/
+.dev.vars*
+.env*
+*.log
+.DS_Store
+
+# Secrets and access lists (emails)
+*.pem
+*.key
+secrets*
+access/
+
+# Candidates' answers and contact details. Keep these out of git.
+data/questionnaires.json
+*.csv
+!sample/responses.csv
+*.xlsx

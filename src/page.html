@@ -1,0 +1,1696 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex, nofollow" />
+		<title>Endorsement committee</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				/* --primary and --accent are set from config.json */
+				--primary: #1f4e5f;
+				--accent: #c8553d;
+				--primary-soft: color-mix(in srgb, var(--primary) 16%, white);
+				--tint: color-mix(in srgb, var(--primary) 4%, white);
+				--accent-soft: color-mix(in srgb, var(--accent) 8%, white);
+				--accent-ink: color-mix(in srgb, var(--accent) 75%, black);
+				--ink: #1e1e1e;
+				--ink-2: #27313d;
+				--muted: #56606b;
+				--rule: #d5dce4;
+				--bg: #f3f5f8;
+				--card: #fff;
+				--yes: #1f7a3e;
+				--no: #b42318;
+				--oth: #a35a00;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			html,
+			body {
+				margin: 0;
+			}
+			body {
+				font:
+					15px/1.5 "IBM Plex Sans",
+					system-ui,
+					sans-serif;
+				color: var(--ink);
+				background: var(--bg);
+			}
+			h1,
+			h2,
+			h3,
+			.display {
+				font-family: Poppins, system-ui, sans-serif;
+			}
+			button,
+			select,
+			input,
+			textarea {
+				font: inherit;
+			}
+			a {
+				color: var(--primary);
+			}
+
+			/* Top bar */
+			.top {
+				background: var(--primary);
+				color: #fff;
+				border-top: 5px solid var(--accent);
+				position: sticky;
+				top: 0;
+				z-index: 20;
+			}
+			.top-in {
+				display: flex;
+				align-items: center;
+				gap: 20px;
+				padding: 10px 20px;
+				flex-wrap: wrap;
+			}
+			.top h1 {
+				font-size: 17px;
+				font-weight: 700;
+				margin: 0;
+				letter-spacing: 0.01em;
+			}
+			.top h1 span {
+				color: color-mix(in srgb, var(--accent) 40%, white);
+				font-weight: 600;
+			}
+			.tabs {
+				display: flex;
+				gap: 4px;
+				margin-left: auto;
+			}
+			.tabs a {
+				color: #fff;
+				text-decoration: none;
+				padding: 6px 14px;
+				border-radius: 999px;
+				font-weight: 600;
+				font-size: 14px;
+			}
+			.tabs a.on {
+				background: #fff;
+				color: var(--primary);
+			}
+			.tabs a:not(.on):hover {
+				background: rgba(255, 255, 255, 0.15);
+			}
+			.who {
+				font-size: 12.5px;
+				color: color-mix(in srgb, var(--primary) 20%, white);
+			}
+
+			/* Layout */
+			.shell {
+				display: grid;
+				grid-template-columns: 220px minmax(0, 1fr);
+				min-height: calc(100vh - 60px);
+			}
+			.side {
+				background: var(--card);
+				border-right: 1px solid var(--rule);
+				padding: 12px 0;
+				position: sticky;
+				top: 60px;
+				height: calc(100vh - 60px);
+				overflow-y: auto;
+			}
+			.side h2 {
+				font-size: 11px;
+				text-transform: uppercase;
+				letter-spacing: 0.08em;
+				color: var(--muted);
+				margin: 4px 16px 8px;
+				font-weight: 700;
+			}
+			.side a {
+				display: grid;
+				grid-template-columns: 1fr auto;
+				align-items: center;
+				gap: 6px;
+				padding: 7px 16px;
+				text-decoration: none;
+				color: var(--ink-2);
+				border-left: 4px solid transparent;
+			}
+			.side a:hover {
+				background: var(--tint);
+			}
+			.side a.on {
+				background: var(--primary-soft);
+				border-left-color: var(--accent);
+				color: var(--primary);
+			}
+			.side .w {
+				font-family: Poppins;
+				font-weight: 700;
+				font-size: 14.5px;
+			}
+			.side .n {
+				display: block;
+				font-size: 12px;
+				color: var(--muted);
+				font-family: "IBM Plex Sans";
+				font-weight: 400;
+			}
+			.badge {
+				font-size: 11px;
+				font-weight: 700;
+				border-radius: 999px;
+				padding: 2px 8px;
+				white-space: nowrap;
+			}
+			.badge.none {
+				background: #eee;
+				color: #555;
+			}
+			.badge.one,
+			.badge.two {
+				background: #e3f1e7;
+				color: var(--yes);
+			}
+			.badge.open {
+				background: #fff1e5;
+				color: #9a4a00;
+			}
+			.main {
+				padding: 20px 28px 60px;
+				min-width: 0;
+			}
+
+			/* Race header */
+			.race-head {
+				display: flex;
+				align-items: center;
+				gap: 14px;
+				flex-wrap: wrap;
+				margin-bottom: 14px;
+			}
+			.race-head h2 {
+				font-size: 30px;
+				margin: 0;
+				color: var(--primary);
+				font-weight: 800;
+			}
+			.nav-btn {
+				border: 1px solid var(--rule);
+				background: var(--card);
+				border-radius: 8px;
+				padding: 6px 12px;
+				cursor: pointer;
+				font-weight: 600;
+				color: var(--primary);
+			}
+			.nav-btn:hover:not(:disabled) {
+				border-color: var(--primary);
+			}
+			.nav-btn:disabled {
+				opacity: 0.35;
+				cursor: default;
+			}
+			.hint {
+				font-size: 12.5px;
+				color: var(--muted);
+			}
+			kbd {
+				font:
+					12px ui-monospace,
+					monospace;
+				border: 1px solid var(--rule);
+				border-bottom-width: 2px;
+				border-radius: 4px;
+				padding: 0 5px;
+				background: #fff;
+			}
+
+			.race-grid {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) 330px;
+				gap: 22px;
+				align-items: start;
+			}
+
+			/* Candidate strip */
+			.cands {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+				margin-bottom: 18px;
+			}
+			.cand {
+				background: var(--card);
+				border: 1px solid var(--rule);
+				border-radius: 10px;
+				padding: 8px 12px;
+				min-width: 150px;
+			}
+			.cand b {
+				font-family: Poppins;
+				font-weight: 600;
+				display: block;
+				font-size: 14.5px;
+			}
+			.cand small {
+				color: var(--muted);
+				font-size: 12.5px;
+			}
+			.cand.miss {
+				background: transparent;
+				border-style: dashed;
+				color: var(--muted);
+			}
+			.tag {
+				display: inline-block;
+				font-size: 10.5px;
+				font-weight: 700;
+				text-transform: uppercase;
+				letter-spacing: 0.05em;
+				padding: 1px 6px;
+				border-radius: 4px;
+				margin-right: 4px;
+				vertical-align: 1px;
+			}
+			.tag.inc {
+				background: var(--primary);
+				color: #fff;
+			}
+			.tag.late {
+				background: #ffe2c7;
+				color: #8a3d00;
+			}
+
+			/* Questions */
+			.q {
+				background: var(--card);
+				border: 1px solid var(--rule);
+				border-radius: 12px;
+				margin-bottom: 14px;
+				overflow: hidden;
+			}
+			.q-h {
+				padding: 12px 16px;
+				border-bottom: 1px solid var(--rule);
+				background: var(--tint);
+				display: flex;
+				gap: 12px;
+				align-items: baseline;
+				cursor: pointer;
+			}
+			.q-h .num {
+				font-family: "IBM Plex Sans", system-ui, sans-serif;
+				font-weight: 600;
+				font-variant-numeric: tabular-nums lining-nums;
+				color: var(--accent);
+				font-size: 15px;
+				flex: none;
+				min-width: 1.4em;
+			}
+			.q-h .txt {
+				font-weight: 500;
+				color: var(--ink-2);
+			}
+			.q-h .tog {
+				margin-left: auto;
+				color: var(--muted);
+				font-size: 12px;
+				flex: none;
+			}
+			.q.closed .q-b {
+				display: none;
+			}
+			.q.closed .q-h {
+				border-bottom: 0;
+			}
+			.answers {
+				display: grid;
+				grid-auto-flow: column;
+				grid-auto-columns: minmax(270px, 1fr);
+				overflow-x: auto;
+			}
+			.ans {
+				padding: 12px 16px;
+				border-right: 1px solid var(--rule);
+				overflow-wrap: anywhere;
+			}
+			.ans p {
+				margin: 0 0 0.7em;
+				white-space: pre-wrap;
+			}
+			.ans p:last-child,
+			.ans ul:last-child,
+			.ans ol:last-child {
+				margin-bottom: 0;
+			}
+			.ans ul,
+			.ans ol {
+				margin: 0 0 0.7em;
+				padding-left: 1.3em;
+			}
+			.ans li {
+				margin: 0 0 0.35em;
+				white-space: pre-wrap;
+			}
+			.ans:last-child {
+				border-right: 0;
+			}
+			.ans h4 {
+				margin: 0 0 6px;
+				font: 600 13px Poppins;
+				color: var(--primary);
+			}
+			.ans.empty {
+				color: var(--muted);
+				font-style: italic;
+			}
+			.ans a {
+				word-break: break-all;
+			}
+
+			table.grid {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 14px;
+			}
+			table.grid th,
+			table.grid td {
+				padding: 7px 12px;
+				border-bottom: 1px solid var(--rule);
+				text-align: left;
+				vertical-align: middle;
+			}
+			table.grid thead th {
+				font: 600 13px Poppins;
+				color: var(--primary);
+				background: #fff;
+			}
+			table.grid tbody th {
+				font-weight: 500;
+				color: var(--ink-2);
+				width: 46%;
+			}
+			table.grid tr:last-child td,
+			table.grid tr:last-child th {
+				border-bottom: 0;
+			}
+			table.grid tfoot th,
+			table.grid tfoot td {
+				border-top: 2px solid var(--rule);
+				border-bottom: 0;
+				background: #f7f8fa;
+			}
+			table.grid tfoot th {
+				font-weight: 700;
+				color: var(--ink-2);
+			}
+			table.grid tfoot .tally {
+				font:
+					700 15px "IBM Plex Sans",
+					system-ui,
+					sans-serif;
+				font-variant-numeric: tabular-nums;
+				color: var(--yes);
+			}
+			table.grid tfoot .of {
+				font-size: 12.5px;
+				color: var(--muted);
+			}
+			fieldset.slate-f {
+				border: 0;
+				padding: 0;
+				margin: 0;
+				min-width: 0;
+			}
+			.editnote {
+				display: flex;
+				gap: 7px;
+				align-items: flex-start;
+				font-size: 13px;
+				font-weight: 600;
+				border-radius: 6px;
+				padding: 7px 10px;
+				margin: 0 0 12px;
+			}
+			.editnote svg {
+				flex: none;
+				margin-top: 2px;
+			}
+			.editnote.can {
+				color: var(--primary);
+				background: var(--primary-soft);
+			}
+			.editnote.cant {
+				color: var(--oth);
+				background: #fff6e8;
+			}
+			.chip {
+				display: inline-block;
+				min-width: 54px;
+				text-align: center;
+				font-weight: 700;
+				font-size: 12.5px;
+				border-radius: 999px;
+				padding: 2px 10px;
+			}
+			.chip.yes {
+				background: var(--yes);
+				color: #fff;
+			}
+			.chip.no {
+				background: repeating-linear-gradient(135deg, #b42318 0 5px, #7e1610 5px 8px);
+				color: #fff;
+			}
+			.chip.other {
+				background: #fff;
+				color: var(--oth);
+				border: 2px dashed #d98a1e;
+				padding: 0 8px;
+			}
+			.chip.blank {
+				background: #eee;
+				color: var(--muted);
+			}
+
+			/* Slate panel */
+			.slate {
+				background: var(--card);
+				border: 2px solid var(--primary);
+				border-radius: 14px;
+				padding: 16px 18px;
+				position: sticky;
+				top: 76px;
+			}
+			.slate h3 {
+				margin: 0 0 4px;
+				font-size: 18px;
+				color: var(--primary);
+			}
+			.slate .sub {
+				margin: 0 0 12px;
+				font-size: 13px;
+				color: var(--muted);
+			}
+			.opts {
+				display: grid;
+				gap: 6px;
+				margin-bottom: 14px;
+			}
+			.opt {
+				display: flex;
+				gap: 10px;
+				align-items: center;
+				border: 1px solid var(--rule);
+				border-radius: 10px;
+				padding: 8px 12px;
+				cursor: pointer;
+				font-weight: 600;
+			}
+			.opt:has(input:checked) {
+				border-color: var(--accent);
+				background: var(--accent-soft);
+			}
+			.opt input {
+				accent-color: var(--accent);
+				width: 17px;
+				height: 17px;
+				margin: 0;
+			}
+			label.f {
+				display: block;
+				font-size: 12.5px;
+				font-weight: 600;
+				color: var(--ink-2);
+				margin: 10px 0 4px;
+			}
+			.slate select,
+			.slate input[type="text"],
+			.slate textarea {
+				width: 100%;
+				border: 1px solid #b8c3cf;
+				border-radius: 8px;
+				padding: 7px 9px;
+				background: #fff;
+				color: var(--ink);
+			}
+			.slate textarea {
+				min-height: 80px;
+				resize: vertical;
+			}
+			.slate select:disabled {
+				background: #f1f1f1;
+				color: #999;
+			}
+			.save {
+				margin-top: 14px;
+				width: 100%;
+				border: 0;
+				border-radius: 10px;
+				padding: 10px;
+				font: 700 15px Poppins;
+				background: var(--accent);
+				color: #fff;
+				cursor: pointer;
+			}
+			.save:disabled {
+				background: color-mix(in srgb, var(--accent) 40%, white);
+				cursor: default;
+			}
+			.stamp {
+				margin-top: 10px;
+				font-size: 12.5px;
+				color: var(--muted);
+				min-height: 1.5em;
+			}
+			.stamp.err {
+				color: var(--no);
+				font-weight: 600;
+			}
+			.stamp.dirty {
+				color: #9a4a00;
+				font-weight: 600;
+			}
+
+			/* Review */
+			.review h2 {
+				font-size: 28px;
+				color: var(--primary);
+				margin: 0 0 4px;
+			}
+			.stats {
+				display: flex;
+				gap: 12px;
+				flex-wrap: wrap;
+				margin: 14px 0 18px;
+			}
+			.stat {
+				background: var(--card);
+				border: 1px solid var(--rule);
+				border-radius: 12px;
+				padding: 10px 16px;
+				min-width: 130px;
+			}
+			.stat b {
+				display: block;
+				font: 800 26px Poppins;
+				color: var(--accent);
+				line-height: 1.1;
+			}
+			.stat span {
+				font-size: 13px;
+				color: var(--muted);
+			}
+			table.rev {
+				width: 100%;
+				border-collapse: collapse;
+				background: var(--card);
+				border: 1px solid var(--rule);
+				border-radius: 12px;
+				overflow: hidden;
+				font-size: 14.5px;
+			}
+			table.rev th,
+			table.rev td {
+				padding: 10px 14px;
+				border-bottom: 1px solid var(--rule);
+				text-align: left;
+				vertical-align: top;
+			}
+			table.rev thead th {
+				background: var(--primary);
+				color: #fff;
+				font: 600 13px Poppins;
+			}
+			table.rev td.race a {
+				font: 700 15px Poppins;
+				text-decoration: none;
+			}
+			table.rev tr.undecided td {
+				background: #fffaf5;
+			}
+			table.rev .picks b {
+				font-family: Poppins;
+				font-weight: 600;
+			}
+			table.rev .meta {
+				font-size: 12px;
+				color: var(--muted);
+			}
+			.toolbar {
+				display: flex;
+				gap: 10px;
+				align-items: center;
+				margin-bottom: 10px;
+				flex-wrap: wrap;
+			}
+			.toolbar .find {
+				flex: 1 1 220px;
+				max-width: 360px;
+				font: inherit;
+				font-size: 14px;
+				padding: 6px 10px;
+				border: 1px solid var(--rule);
+				border-radius: 8px;
+				background: var(--card);
+			}
+			.toolbar .find:focus {
+				outline: 2px solid var(--primary-soft);
+				border-color: var(--primary);
+			}
+			mark.hit {
+				background: #ffe45c;
+				color: inherit;
+				border-radius: 2px;
+				padding: 0 1px;
+			}
+			section.q[hidden] {
+				display: none;
+			}
+			.toolbar label {
+				font-size: 13.5px;
+				display: flex;
+				gap: 6px;
+				align-items: center;
+			}
+
+			/* Campaign money */
+			table.money td {
+				vertical-align: top;
+				font-variant-numeric: tabular-nums;
+				min-width: 175px;
+			}
+			table.money thead .sub {
+				font:
+					400 12px "IBM Plex Sans",
+					system-ui,
+					sans-serif;
+			}
+			table.money tbody th {
+				width: 190px;
+				min-width: 170px;
+				position: sticky;
+				left: 0;
+				background: #fff;
+				z-index: 1;
+			}
+			table.money .amt {
+				font-weight: 600;
+			}
+			table.money .sub {
+				display: block;
+				font-size: 12px;
+				color: var(--muted);
+			}
+			table.money ul {
+				margin: 0;
+				padding-left: 1.1em;
+				font-size: 13px;
+			}
+			table.money td.none {
+				color: var(--muted);
+				font-style: italic;
+				font-size: 13px;
+			}
+			.money-note {
+				font-size: 12.5px;
+				color: var(--muted);
+				padding: 10px 16px;
+				border-top: 1px solid var(--rule);
+				margin: 0;
+			}
+			/* Past results */
+			.past {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+			}
+			.past .round {
+				padding: 12px 16px;
+				border-right: 1px solid var(--rule);
+			}
+			.past .round:last-child {
+				border-right: 0;
+			}
+			.past h4 {
+				margin: 0 0 6px;
+				font: 600 13px Poppins;
+				color: var(--primary);
+			}
+			.past table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 14px;
+				font-variant-numeric: tabular-nums;
+			}
+			.past td {
+				padding: 4px 0;
+				border-bottom: 1px solid #edf0f4;
+			}
+			.past td.n {
+				text-align: right;
+				padding-left: 12px;
+				white-space: nowrap;
+			}
+			.past tr.win td {
+				font-weight: 600;
+			}
+			.past .margin {
+				margin: 8px 0 0;
+				font-size: 13.5px;
+				color: var(--ink-2);
+			}
+			.tag.run {
+				background: #e3f1e7;
+				color: var(--yes);
+			}
+			.sub-inc {
+				font-size: 12px;
+				color: var(--muted);
+				font-weight: 400;
+			}
+			.cand .cash {
+				display: block;
+				font-size: 12.5px;
+				color: var(--ink-2);
+			}
+			/* Ballot status footnotes */
+			.bm {
+				position: relative;
+				color: var(--accent-ink);
+				text-decoration: none;
+				font-weight: 600;
+				padding: 0 2px;
+				border-radius: 3px;
+			}
+			.bm.off {
+				color: var(--muted);
+				font-size: 0.85em;
+				font-weight: 500;
+			}
+			.bm::after {
+				content: "";
+				position: absolute;
+				inset: -11px -20px -11px -14px;
+			} /* bigger tap area, same look */
+			.picks .bm::after {
+				top: 0;
+				bottom: 0;
+			}
+			.bm:hover {
+				text-decoration: underline;
+			}
+			.bm:focus-visible {
+				outline: 2px solid var(--primary);
+				outline-offset: 1px;
+			}
+			.ballot-note {
+				margin-top: 18px;
+				font-size: 12.5px;
+				color: var(--muted);
+			}
+			.ballot-note h3 {
+				margin: 0 0 4px;
+				font: inherit;
+				font-weight: 600;
+			}
+			.ballot-note p {
+				margin: 0 0 3px;
+				scroll-margin: 120px;
+				overflow-wrap: anywhere;
+			}
+			.ballot-note p:focus {
+				outline: none;
+				text-decoration: underline;
+				text-decoration-color: var(--rule);
+				text-underline-offset: 3px;
+			}
+			.sample {
+				margin: 0;
+				padding: 8px 20px;
+				background: #fff1c2;
+				color: #5c4300;
+				font-size: 13.5px;
+				font-weight: 600;
+			}
+			.loading {
+				padding: 60px;
+				text-align: center;
+				color: var(--muted);
+			}
+
+			@media (max-width: 1100px) {
+				.race-grid {
+					grid-template-columns: minmax(0, 1fr);
+				}
+				.slate {
+					position: static;
+				}
+			}
+			@media (max-width: 760px) {
+				.shell {
+					grid-template-columns: minmax(0, 1fr);
+				} /* so the list scrolls instead of widening the page */
+				.side {
+					position: static;
+					height: auto;
+					display: flex;
+					overflow-x: auto;
+					padding: 6px;
+					border-right: 0;
+					border-bottom: 1px solid var(--rule);
+				}
+				.side h2 {
+					display: none;
+				}
+				.side a {
+					border-left: 0;
+					border-bottom: 3px solid transparent;
+				}
+				.side a.on {
+					border-bottom-color: var(--accent);
+				}
+				.main {
+					padding: 16px;
+				}
+			}
+			@media print {
+				.top,
+				.side,
+				.toolbar,
+				.nav-btn,
+				.hint {
+					display: none !important;
+				}
+				.shell {
+					display: block;
+				}
+				.main {
+					padding: 0;
+				}
+				table.rev thead th {
+					position: static;
+				}
+				body {
+					background: #fff;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="top">
+			<div class="top-in">
+				<h1 id="title"></h1>
+				<nav class="tabs">
+					<a href="#/race" id="tab-races"></a><a href="#/review" id="tab-review">Final review</a>
+				</nav>
+				<div class="who" id="who"></div>
+			</div>
+		</header>
+		<p class="sample" id="sample" hidden>
+			Made-up sample data. Import your own questionnaires to replace it (see the README).
+		</p>
+		<div class="shell">
+			<aside class="side" id="side"></aside>
+			<main class="main" id="main"><div class="loading">Loading…</div></main>
+		</div>
+		<script>
+			window.APP_CONFIG = "__APP_CONFIG__";
+		</script>
+		<script>
+			"use strict";
+			const CFG = window.APP_CONFIG; // the "app" part of config.json, filled in by the Worker
+			const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+			const S = {
+				data: null,
+				decisions: new Map(),
+				dirty: false,
+				collapsed: new Set(["money"]),
+				query: "",
+			}; // the Campaign money table starts hidden
+			const $ = (s, el = document) => el.querySelector(s);
+			const esc = (v) =>
+				String(v ?? "").replace(
+					/[&<>"']/g,
+					(c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+				);
+			const linkify = (t) =>
+				esc(t).replace(
+					/https?:\/\/[^\s<]+/g,
+					(u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`,
+				);
+			// Show an answer as paragraphs, turning list-like text into real lists:
+			// lines that start with -, •, * or "1." and a lead-in ending in ":" followed by
+			// two or more short one-line paragraphs. Text is escaped and linkified first.
+			const BULLET = /^\s*(?:[-•*–]|\d{1,2}[.)])\s+/;
+			const formatAnswer = (t) => {
+				const paras = String(t)
+					.replace(/\r\n?/g, "\n")
+					.trim()
+					.split(/\n\s*\n/)
+					.map((x) => x.trim())
+					.filter(Boolean);
+				const out = [];
+				const list = (items, ordered) =>
+					`<${ordered ? "ol" : "ul"}>${items.map((i) => `<li>${linkify(i.replace(BULLET, ""))}</li>`).join("")}</${ordered ? "ol" : "ul"}>`;
+				for (let i = 0; i < paras.length; i++) {
+					const para = paras[i];
+					const lines = para.split("\n");
+					// Explicit bullets inside one paragraph (optionally after a lead-in line).
+					const bulleted = lines.filter((l) => BULLET.test(l));
+					if (
+						bulleted.length >= 2 &&
+						lines.slice(lines.findIndex((l) => BULLET.test(l))).every((l) => BULLET.test(l))
+					) {
+						const start = lines.findIndex((l) => BULLET.test(l));
+						if (start > 0) out.push(`<p>${linkify(lines.slice(0, start).join("\n"))}</p>`);
+						out.push(list(lines.slice(start), /^\s*\d/.test(lines[start])));
+						continue;
+					}
+					// Runs of one-line paragraphs that each start with a bullet.
+					let j = i;
+					while (j < paras.length && !paras[j].includes("\n") && BULLET.test(paras[j])) j++;
+					if (j - i >= 2) {
+						out.push(list(paras.slice(i, j), /^\s*\d/.test(paras[i])));
+						i = j - 1;
+						continue;
+					}
+					// A lead-in ending with ":" followed by short one-line paragraphs.
+					out.push(`<p>${linkify(para)}</p>`);
+					if (para.endsWith(":")) {
+						let k = i + 1;
+						while (k < paras.length && !paras[k].includes("\n") && paras[k].length <= 300) k++;
+						// When the run reaches the end of the answer, the last paragraph is
+						// usually a closing remark, not a list item, so leave it as a paragraph.
+						if (k === paras.length && k - (i + 1) >= 3) k--;
+						if (k - (i + 1) >= 2) {
+							out.push(list(paras.slice(i + 1, k), false));
+							i = k - 1;
+						}
+					}
+				}
+				return out.join("");
+			};
+			const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+			const usdShort = (n) =>
+				n >= 1e6
+					? "$" + (n / 1e6).toFixed(1) + "M"
+					: n >= 1e4
+						? "$" + Math.round(n / 1e3) + "K"
+						: usd(n);
+			const fmtDate = (d) =>
+				d
+					? new Date(d + "T12:00:00").toLocaleDateString("en-US", {
+							month: "short",
+							day: "numeric",
+							year: "numeric",
+						})
+					: "";
+			// Estimated cash on hand: funds at the last report plus large contributions
+			// reported since. Spending since the report isn't known yet.
+			const cashEstimate = (cm) => (cm.report?.fundsAvailable || 0) + (cm.largeSince?.total || 0);
+			const SLATE_LABEL = { none: "No endorsement", one: "One candidate", two: "Two candidates" };
+			const fmtTime = (iso) =>
+				iso
+					? new Date(iso).toLocaleString("en-US", {
+							month: "short",
+							day: "numeric",
+							hour: "numeric",
+							minute: "2-digit",
+						})
+					: "";
+			const displayName = (n, w) => {
+				const c = w?.candidates.find((x) => x.name === n);
+				return c?.incumbent ? CFG.incumbentPrefix + n : n;
+			};
+
+			// Ballot status: a small * (petition challenged) or † (off the ballot) after a
+			// candidate's name, explained in a note at the bottom of the page. The Worker
+			// decides who gets one (src/ballot.ts, data/ballot_status.json).
+			const ballotMark = (w, name) => S.data.ballot?.races?.[w.id]?.find((m) => m.name === name);
+			const BALLOT = {
+				challenged: { sign: "*", label: "petition challenged" },
+				off: { sign: "†", label: "off the ballot" },
+			};
+			const ballotId = (w, name) =>
+				`ballot-${w.id}-${w.candidates.findIndex((c) => c.name === name)}`;
+			const ballotLink = (w, name) => {
+				const m = ballotMark(w, name);
+				return m
+					? `<a class="bm${m.status === "off" ? " off" : ""}" href="${esc(location.hash || "#/race/" + w.id)}" data-note="${ballotId(w, name)}" aria-label="${BALLOT[m.status].label}">${BALLOT[m.status].sign}</a>`
+					: "";
+			};
+			const candidateOption = (w, name) => {
+				const m = ballotMark(w, name),
+					n = esc(displayName(name, w));
+				return `<option value="${esc(name)}"${m ? ` aria-label="${n}, ${BALLOT[m.status].label}"` : ""}>${n}${m ? BALLOT[m.status].sign : ""}</option>`;
+			};
+			// items: [race, candidate name] pairs; anyone without a mark is skipped.
+			function ballotNote(items) {
+				const lines = items
+					.map(([w, name]) => {
+						const m = ballotMark(w, name);
+						return m
+							? `<p id="${ballotId(w, name)}" tabindex="-1">${BALLOT[m.status].sign} ${esc(name)}: ${esc(m.note)}</p>`
+							: "";
+					})
+					.join("");
+				if (!lines) return "";
+				const B = S.data.ballot;
+				return `<section class="ballot-note" aria-labelledby="ballot-h"><h3 id="ballot-h">Ballot status</h3>${lines}<p>As of ${esc(fmtDate(B.asOf))}. <a href="${esc(B.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(B.source)}</a></p></section>`;
+			}
+			// Jump without changing the address, so an unsaved vote isn't lost.
+			document.addEventListener("click", (e) => {
+				const a = e.target.closest("a.bm");
+				if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+				e.preventDefault();
+				const p = document.getElementById(a.dataset.note);
+				if (p) {
+					p.scrollIntoView({ block: "center" });
+					p.focus({ preventScroll: true });
+				}
+			});
+
+			async function load() {
+				const fail = (msg) => {
+					$("#main").innerHTML =
+						`<div class="loading">${esc(msg)} <a href="${location.pathname}">Reload</a></div>`;
+				};
+				try {
+					// redirect: "manual" so an expired Cloudflare Access session shows up as a redirect
+					// we can handle, instead of a blocked cross-site request that never finishes.
+					const r = await fetch("/api/data", {
+						credentials: "same-origin",
+						redirect: "manual",
+						cache: "no-store",
+					});
+					if (r.type === "opaqueredirect" || r.status === 401 || r.status === 403) {
+						// Sign-in expired: a full page load sends the browser through the Access login.
+						if (!sessionStorage.getItem("reauth")) {
+							sessionStorage.setItem("reauth", "1");
+							location.reload();
+							return;
+						}
+						return fail("Your sign-in has expired or isn’t allowed.");
+					}
+					if (!r.ok) return fail(`Couldn’t load the questionnaires (${r.status}).`);
+					S.data = await r.json();
+					sessionStorage.removeItem("reauth");
+					for (const d of S.data.decisions) S.decisions.set(d.race, d);
+					$("#who").textContent = "Signed in as " + S.data.viewer;
+					$("#sample").hidden = !S.data.isSample;
+					route();
+				} catch (e) {
+					fail("Couldn’t load the questionnaires. Check your connection and try again.");
+					console.error(e);
+				}
+			}
+
+			function raceList() {
+				const cur = currentRace();
+				const onReview = location.hash.startsWith("#/review");
+				$("#side").innerHTML =
+					`<h2>${esc(cap(CFG.race.many))}</h2>` +
+					S.data.races
+						.map((w) => {
+							const got = w.candidates.filter((c) => c.responded).length;
+							const d = S.decisions.get(w.id);
+							const b = d?.slate
+								? `<span class="badge ${d.slate}">${d.slate === "none" ? "None" : d.slate === "one" ? "1" : "2"}</span>`
+								: `<span class="badge open">Open</span>`;
+							return `<a href="#/race/${w.id}" class="${!onReview && cur?.id === w.id ? "on" : ""}"><span class="w">${esc(w.name)}<span class="n">${got} of ${w.candidates.length} responded</span></span>${b}</a>`;
+						})
+						.join("");
+			}
+
+			function currentRace() {
+				const m = location.hash.match(/^#\/race\/([a-z0-9-]+)/);
+				return S.data.races.find((w) => w.id === m?.[1]) || S.data.races[0];
+			}
+
+			function route() {
+				if (!S.data) return;
+				const review = location.hash.startsWith("#/review");
+				$("#tab-races").classList.toggle("on", !review);
+				$("#tab-review").classList.toggle("on", review);
+				$("#tab-races").href = "#/race/" + (S.lastRace || S.data.races[0].id);
+				S.dirty = false;
+				raceList();
+				if (review) renderReview();
+				else renderRace(currentRace());
+				window.scrollTo(0, 0);
+			}
+
+			function choiceClass(v) {
+				return v === "Yes" ? "yes" : v === "No" ? "no" : v ? "other" : "blank";
+			}
+
+			function renderRace(w) {
+				S.lastRace = w.id;
+				const idx = S.data.races.indexOf(w);
+				const prev = S.data.races[idx - 1],
+					next = S.data.races[idx + 1];
+				const resp = w.candidates.filter((c) => c.responded);
+				const qs = S.data.questions;
+
+				const cands = w.candidates
+					.map(
+						(c) => `<div class="cand ${c.responded ? "" : "miss"}">
+		<b>${c.incumbent ? `<span class="tag inc">${esc(CFG.incumbentTag)}</span>` : ""}${esc(c.name)}${ballotLink(w, c.name)}</b>
+		<small>${c.responded ? `${c.late ? '<span class="tag late">Late</span>' : ""}Submitted ${esc(c.submitted)}` : "No questionnaire"}</small>${cashLine(w, c)}</div>`,
+					)
+					.join("");
+
+				// Group consecutive choice rows of the same question into one grid.
+				const blocks = [];
+				for (const q of qs) {
+					const last = blocks[blocks.length - 1];
+					if (q.kind === "choice" && last?.kind === "choice" && last.text === q.text)
+						last.items.push(q);
+					else
+						blocks.push(
+							q.kind === "choice" ? { kind: "choice", num: q.num, text: q.text, items: [q] } : q,
+						);
+				}
+
+				const qHtml = blocks
+					.map((b) => {
+						const id = b.kind === "choice" ? "g" + b.items[0].col : "q" + b.col;
+						const closed = S.collapsed.has(id) ? " closed" : "";
+						const head = `<div class="q-h" data-q="${id}"><span class="num">${esc(b.num || "")}</span><span class="txt">${esc(b.text)}</span><span class="tog">${closed ? "Show" : "Hide"}</span></div>`;
+						if (b.kind === "choice") {
+							const rows = b.items
+								.map(
+									(q) =>
+										`<tr><th>${esc(q.label)}</th>${resp
+											.map((c) => {
+												const v = c.answers[q.col] || "";
+												return `<td><span class="chip ${choiceClass(v)}">${esc(v || "—")}</span></td>`;
+											})
+											.join("")}</tr>`,
+								)
+								.join("");
+							return `<section class="q${closed}">${head}<div class="q-b" style="overflow-x:auto"><table class="grid"><thead><tr><th></th>${resp.map((c) => `<th>${esc(displayName(c.name, w))}</th>`).join("")}</tr></thead><tbody>${rows}</tbody><tfoot><tr><th>Total “Yes”</th>${resp
+								.map((c) => {
+									const yes = b.items.filter((q) => c.answers[q.col] === "Yes").length;
+									return `<td><b class="tally">${yes}</b> <span class="of">of ${b.items.length}</span></td>`;
+								})
+								.join("")}</tr></tfoot></table></div></section>`;
+						}
+						const cells = resp
+							.map((c) => {
+								const v = c.answers[b.col];
+								return `<div class="ans ${v ? "" : "empty"}"><h4>${esc(displayName(c.name, w))}</h4>${v ? formatAnswer(v) : "No answer"}</div>`;
+							})
+							.join("");
+						return `<section class="q${closed}">${head}<div class="q-b answers">${cells}</div></section>`;
+					})
+					.join("");
+
+				$("#main").innerHTML = `
+	<div class="race-head">
+		<button class="nav-btn" id="prev" ${prev ? "" : "disabled"}>← ${prev ? esc(prev.short) : ""}</button>
+		<h2>${esc(w.name)}</h2>
+		<button class="nav-btn" id="next" ${next ? "" : "disabled"}>${next ? esc(next.short) : ""} →</button>
+		<span class="hint"><kbd>←</kbd> <kbd>→</kbd> to move between ${esc(CFG.race.many)} · ${resp.length} of ${w.candidates.length} candidates responded</span>
+	</div>
+	<div class="race-grid">
+		<div>
+			<div class="cands">${cands}</div>
+			<div class="toolbar"><button class="nav-btn" id="collapse-all">Collapse all</button><button class="nav-btn" id="expand-all">Expand all</button><input type="search" id="find" class="find" placeholder="Search this ${esc(CFG.race.one)} (press /)" value="${esc(S.query)}" aria-label="Search this ${esc(CFG.race.one)}'s questions and answers"><span class="hint" id="find-count" aria-live="polite"></span></div>
+			<div id="qs">${resp.length ? qHtml : `<p class="hint">No questionnaires from this ${esc(CFG.race.one)}.</p>`}
+			${moneySection(w)}
+			${resultsSection(w)}</div>
+		</div>
+		${slatePanel(w)}
+	</div>
+	${ballotNote(w.candidates.map((c) => [w, c.name]))}`;
+
+				$("#prev").onclick = () => prev && go("#/race/" + prev.id);
+				$("#next").onclick = () => next && go("#/race/" + next.id);
+				$("#main")
+					.querySelectorAll(".q-h")
+					.forEach(
+						(h) =>
+							(h.onclick = () => {
+								const id = h.dataset.q,
+									sec = h.parentElement;
+								sec.classList.toggle("closed");
+								if (sec.classList.contains("closed")) S.collapsed.add(id);
+								else S.collapsed.delete(id);
+								h.querySelector(".tog").textContent = sec.classList.contains("closed")
+									? "Show"
+									: "Hide";
+							}),
+					);
+				$("#collapse-all").onclick = () => {
+					$("#main")
+						.querySelectorAll(".q-h")
+						.forEach((h) => S.collapsed.add(h.dataset.q));
+					renderKeepScroll(w);
+				};
+				$("#expand-all").onclick = () => {
+					S.collapsed.clear();
+					renderKeepScroll(w);
+				};
+				let t;
+				$("#find").oninput = (e) => {
+					clearTimeout(t);
+					t = setTimeout(() => {
+						S.query = e.target.value;
+						applySearch();
+					}, 150);
+				};
+				$("#find").onkeydown = (e) => {
+					if (e.key === "Escape") {
+						e.target.value = "";
+						S.query = "";
+						applySearch();
+						e.target.blur();
+					}
+				};
+				applySearch();
+				wireSlate(w);
+			}
+
+			function raceFinance(w, c) {
+				return S.data.finance?.races?.[w.id]?.[c.name];
+			}
+
+			function cashLine(w, c) {
+				const cms = raceFinance(w, c);
+				if (!cms) return "";
+				if (!cms.length) return '<span class="cash">No campaign committee</span>';
+				return `<span class="cash">≈${usdShort(cms.reduce((n, cm) => n + cashEstimate(cm), 0))} cash on hand</span>`;
+			}
+
+			function moneySection(w) {
+				const F = S.data.finance;
+				if (!F) return "";
+				// One column per committee; a candidate with none still gets a column.
+				const cols = w.candidates.flatMap((c) => {
+					const cms = raceFinance(w, c) || [];
+					const name = displayName(c.name, w);
+					return cms.length
+						? cms.map((cm) => ({ c, name: cms.length > 1 ? `${name} (${cm.name})` : name, cm }))
+						: [{ c, name, cm: null }];
+				});
+				const closed = S.collapsed.has("money") ? " closed" : "";
+				const head = `<div class="q-h" data-q="money"><span class="num">$</span><span class="txt">${esc(F.title)}</span><span class="tog">${closed ? "Show" : "Hide"}</span></div>`;
+				const cell = (col, f) => {
+					if (!col.cm) return `<td class="none">${f === "cash" ? "No committee on file" : ""}</td>`;
+					return `<td>${f(col.cm)}</td>`;
+				};
+				const amt = (n, sub) =>
+					`<span class="amt">${usd(n)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}`;
+				const noReport = (cm) =>
+					`<span class="sub">No report yet (committee formed ${esc(fmtDate(cm.formed))})</span>`;
+				const rows = [
+					[
+						"Estimated cash on hand",
+						"cash",
+						(cm) =>
+							amt(
+								cashEstimate(cm),
+								cm.report
+									? "Funds available plus large contributions since"
+									: "Large contributions only",
+							),
+					],
+					[
+						"Funds available",
+						null,
+						(cm) =>
+							cm.report
+								? amt(
+										cm.report.fundsAvailable,
+										`${cm.report.type} report, ${fmtDate(cm.report.end)}`,
+									)
+								: noReport(cm),
+					],
+					[
+						F.largeLabel,
+						null,
+						(cm) =>
+							amt(
+								cm.largeSince.total,
+								`${cm.largeSince.count} gift${cm.largeSince.count === 1 ? "" : "s"} after ${fmtDate(cm.largeSince.after)}`,
+							),
+					],
+					[
+						"Biggest recent donors",
+						null,
+						(cm) =>
+							cm.largeSince.top.length
+								? `<ul>${cm.largeSince.top.map((d) => `<li>${esc(d.donor)}: ${usd(d.amount)}</li>`).join("")}</ul>`
+								: '<span class="sub">None reported</span>',
+					],
+					["Raised in last report", null, (cm) => (cm.report ? amt(cm.report.raised) : "")],
+					["Spent in last report", null, (cm) => (cm.report ? amt(cm.report.spent) : "")],
+					["Debts", null, (cm) => (cm.report ? amt(cm.report.debts) : "")],
+					[F.raisedSinceLabel, null, (cm) => (cm.report ? amt(cm.raisedSinceStart) : "")],
+					[
+						"Committee",
+						null,
+						(cm) =>
+							`<a href="${esc(cm.url)}" target="_blank" rel="noopener noreferrer">${esc(cm.name)}</a>`,
+					],
+				];
+				const body = rows
+					.map(
+						([label, key, f]) =>
+							`<tr><th>${esc(label)}</th>${cols.map((col) => cell(col, key === "cash" && !col.cm ? "cash" : f)).join("")}</tr>`,
+					)
+					.join("");
+				return `<section class="q${closed}">${head}<div class="q-b"><div style="overflow-x:auto"><table class="grid money"><thead><tr><th></th>${cols.map((col) => `<th>${esc(col.name)}${col.c.responded ? "" : '<span class="sub">No questionnaire</span>'}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
+	<p class="money-note">Filings through ${esc(fmtDate(F.asOf))}. ${esc(F.note)}</p></div></section>`;
+			}
+
+			// Whether a past candidate is running again in this race: same last name, and a
+			// first name or nickname that starts the same.
+			const nameTokens = (n) =>
+				String(n)
+					.normalize("NFD")
+					.replace(/[\u0300-\u036f]/g, "")
+					.replace(/\(write-in\)/i, "")
+					.toLowerCase()
+					.replace(/[^a-z\s]/g, " ")
+					.split(/\s+/)
+					.filter((t) => t && !["jr", "sr", "ii", "iii", "iv"].includes(t));
+			function runningAgain(w, pastName) {
+				const a = nameTokens(pastName);
+				return w.candidates.some((c) => {
+					const b = nameTokens(c.name);
+					if (!a.length || !b.length || a[a.length - 1] !== b[b.length - 1]) return false;
+					return a
+						.slice(0, -1)
+						.some(
+							(x) =>
+								x.length > 1 &&
+								b.slice(0, -1).some((y) => y.length > 1 && x.slice(0, 3) === y.slice(0, 3)),
+						);
+				});
+			}
+
+			function resultsSection(w) {
+				const E = S.data.results;
+				const rounds = E?.races?.[w.id];
+				if (!rounds?.length) return "";
+				const closed = S.collapsed.has("past") ? " closed" : "";
+				const head = `<div class="q-h" data-q="past"><span class="num">↺</span><span class="txt">${esc(E.title)}</span><span class="tog">${closed ? "Show" : "Hide"}</span></div>`;
+				// Every round but the last was followed by another, so its leader didn't win yet.
+				const round = ({ title, rows }, i) => {
+					const final = i === rounds.length - 1;
+					const sorted = [...rows].sort((a, b) => b.votes - a.votes);
+					const total = sorted.reduce((n, x) => n + x.votes, 0);
+					const [a, b] = sorted;
+					const pct = (x) => x.pct ?? (total ? (100 * x.votes) / total : 0);
+					const margin =
+						a && b
+							? `${esc(a.name)} ${final ? "won" : "led"} by <b>${(a.votes - b.votes).toLocaleString("en-US")} votes</b> (${(pct(a) - pct(b)).toFixed(1)} points) over ${esc(b.name)}.`
+							: a
+								? `${esc(a.name)} ran unopposed.`
+								: "";
+					return `<div class="round"><h4>${esc(title)}</h4><table>${sorted.map((x, j) => `<tr class="${j === 0 && final ? "win" : ""}"><td>${esc(x.name)}${x.incumbent ? ' <span class="sub-inc">(then incumbent)</span>' : ""}${runningAgain(w, x.name) ? ` <span class="tag run">Running in ${esc(CFG.electionYear)}</span>` : ""}</td><td class="n">${x.votes.toLocaleString("en-US")}</td><td class="n">${pct(x).toFixed(1)}%</td></tr>`).join("")}</table><p class="margin">${margin}</p></div>`;
+				};
+				return `<section class="q${closed}">${head}<div class="q-b"><div class="past">${rounds.map(round).join("")}</div>
+	<p class="money-note">${esc(E.note)} Source: <a href="${esc(E.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(E.source)}</a>.</p></div></section>`;
+			}
+
+			// Search within a race: hide every question that doesn't contain the text, keep the
+			// whole question (all candidates) for those that do, and highlight each match.
+			function applySearch() {
+				const root = $("#qs");
+				if (!root) return;
+				root.querySelectorAll("mark.hit").forEach((m) => {
+					const p = m.parentNode;
+					p.replaceChild(document.createTextNode(m.textContent), m);
+					p.normalize();
+				});
+				const q = S.query.trim();
+				let hits = 0,
+					shown = 0;
+				for (const sec of root.querySelectorAll("section.q")) {
+					if (sec.dataset.searchOpened) {
+						sec.classList.add("closed");
+						delete sec.dataset.searchOpened;
+						const tog = sec.querySelector(".tog");
+						if (tog) tog.textContent = "Show";
+					}
+					sec.hidden = false;
+					if (!q) continue;
+					const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+					const walker = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, {
+						acceptNode: (n) =>
+							n.parentElement.closest(".tog") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+					});
+					const nodes = [];
+					while (walker.nextNode()) nodes.push(walker.currentNode);
+					let n = 0;
+					for (const node of nodes) {
+						const text = node.nodeValue;
+						re.lastIndex = 0;
+						if (!re.test(text)) continue;
+						re.lastIndex = 0;
+						const frag = document.createDocumentFragment();
+						let last = 0,
+							m;
+						while ((m = re.exec(text))) {
+							frag.append(text.slice(last, m.index));
+							const mk = document.createElement("mark");
+							mk.className = "hit";
+							mk.textContent = m[0];
+							frag.append(mk);
+							last = m.index + m[0].length;
+							n++;
+						}
+						frag.append(text.slice(last));
+						node.parentNode.replaceChild(frag, node);
+					}
+					if (n) {
+						hits += n;
+						shown++;
+						if (sec.classList.contains("closed")) {
+							sec.classList.remove("closed");
+							sec.dataset.searchOpened = "1";
+							const tog = sec.querySelector(".tog");
+							if (tog) tog.textContent = "Hide";
+						}
+					} else sec.hidden = true;
+				}
+				const c = $("#find-count");
+				if (c)
+					c.textContent = q
+						? hits
+							? `${hits} match${hits === 1 ? "" : "es"} in ${shown} question${shown === 1 ? "" : "s"}`
+							: "No matches here"
+						: "";
+			}
+
+			function renderKeepScroll(w) {
+				const y = window.scrollY;
+				renderRace(w);
+				window.scrollTo(0, y);
+			}
+
+			function slatePanel(w) {
+				const d = S.decisions.get(w.id) || {};
+				const eligible = w.candidates.filter((c) => c.eligible);
+				const opts = eligible.map((c) => candidateOption(w, c.name)).join("");
+				const radio = (v) => {
+					const off = v === "two" && eligible.length < 2;
+					return `<label class="opt"${off ? ' style="opacity:.45;cursor:default"' : ""}><input type="radio" name="slate" value="${v}" ${d.slate === v ? "checked" : ""} ${off ? "disabled" : ""}> ${SLATE_LABEL[v]}${off ? ' <span class="hint">(only one eligible)</span>' : ""}</label>`;
+				};
+				const missing = w.candidates.filter((c) => !c.eligible).map((c) => displayName(c.name, w));
+				return `<aside class="slate" id="slate">
+		<h3>Committee vote</h3>
+		<p class="sub">Record the committee's decision for ${esc(w.name)}.${CFG.requireQuestionnaire ? ` Only candidates who submitted a questionnaire can be endorsed${missing.length ? `, so ${esc(missing.join(", "))} can't be chosen` : ""}.` : ""}</p>
+		<p class="editnote ${S.data.canEdit ? "can" : "cant"}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z"/></svg><span>${`Only ${esc(CFG.editorsAre)} can edit this box. ${S.data.canEdit ? "You’re one of them." : "You can view it, but not make changes."}`}</span></p>
+		<fieldset class="slate-f"${S.data.canEdit ? "" : " disabled"}>
+		<div class="opts">${radio("none")}${radio("one")}${radio("two")}</div>
+		<label class="f" for="pick1">First candidate on the slate</label>
+		<select id="pick1"><option value="">Choose…</option>${opts}</select>
+		<label class="f" for="pick2">Second candidate on the slate</label>
+		<select id="pick2"><option value="">Choose…</option>${opts}</select>
+		<label class="f" for="vote">Vote count (optional)</label>
+		<input type="text" id="vote" placeholder="For example, 6–1 with 1 abstaining" value="${esc(d.vote)}">
+		<label class="f" for="notes">Notes (optional)</label>
+		<textarea id="notes" placeholder="Reasons, conditions, follow-ups">${esc(d.notes)}</textarea>
+		<button class="save" id="save" disabled>Save decision</button>
+		</fieldset>
+		<div class="stamp" id="stamp">${d.updated_at ? `Saved by ${esc(d.updated_by)}, ${esc(fmtTime(d.updated_at))}` : "Not decided yet"}</div>
+	</aside>`;
+			}
+
+			function wireSlate(w) {
+				const d = S.decisions.get(w.id) || {};
+				const p1 = $("#pick1"),
+					p2 = $("#pick2"),
+					save = $("#save"),
+					stamp = $("#stamp");
+				p1.value = d.pick1 || "";
+				p2.value = d.pick2 || "";
+				const slate = () => $('input[name="slate"]:checked')?.value || null;
+				const sync = () => {
+					const s = slate();
+					p1.disabled = !s || s === "none";
+					p2.disabled = s !== "two";
+					if (p1.disabled) p1.value = "";
+					if (p2.disabled) p2.value = "";
+					[...p2.options].forEach((o) => (o.disabled = !!o.value && o.value === p1.value));
+					[...p1.options].forEach((o) => (o.disabled = !!o.value && o.value === p2.value));
+				};
+				const valid = () => {
+					const s = slate();
+					if (!s) return "Choose no endorsement, one candidate or two candidates.";
+					if (s !== "none" && !p1.value) return "Choose the first candidate.";
+					if (s === "two" && !p2.value) return "Choose the second candidate.";
+					return "";
+				};
+				const mark = () => {
+					sync();
+					S.dirty = true;
+					const v = valid();
+					save.disabled = !!v;
+					stamp.className = "stamp dirty";
+					stamp.textContent = v || "Unsaved changes";
+				};
+				sync();
+				$("#slate")
+					.querySelectorAll("input, select, textarea")
+					.forEach((el) => el.addEventListener("input", mark));
+				save.onclick = async () => {
+					save.disabled = true;
+					stamp.className = "stamp";
+					stamp.textContent = "Saving…";
+					try {
+						const r = await fetch("/api/decisions/" + w.id, {
+							method: "PUT",
+							credentials: "same-origin",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({
+								slate: slate(),
+								pick1: p1.value,
+								pick2: p2.value,
+								vote: $("#vote").value,
+								notes: $("#notes").value,
+							}),
+						});
+						const body = await r.json().catch(() => ({}));
+						if (!r.ok) throw new Error(body.error || "Error " + r.status);
+						S.decisions.set(w.id, body);
+						S.dirty = false;
+						stamp.textContent = `Saved by ${body.updated_by}, ${fmtTime(body.updated_at)}`;
+						raceList();
+					} catch (e) {
+						stamp.className = "stamp err";
+						stamp.textContent = "Didn't save: " + e.message;
+						save.disabled = false;
+					}
+				};
+			}
+
+			function renderReview() {
+				const ws = S.data.races;
+				const ds = ws.map((w) => S.decisions.get(w.id)).filter((d) => d?.slate);
+				const endorsed = ds.reduce(
+					(n, d) => n + (d.slate === "one" ? 1 : d.slate === "two" ? 2 : 0),
+					0,
+				);
+				const onlyOpen = S.onlyOpen;
+				const shown = ws.filter((w) => !onlyOpen || !S.decisions.get(w.id)?.slate);
+				const slateOf = (w) => {
+					const d = S.decisions.get(w.id);
+					return !d?.slate || d.slate === "none" ? [] : [d.pick1, d.pick2].filter(Boolean);
+				};
+				const rows = shown
+					.map((w) => {
+						const d = S.decisions.get(w.id);
+						const picks =
+							d?.slate === "none"
+								? "—"
+								: slateOf(w)
+										.map((p) => `<b>${esc(displayName(p, w))}${ballotLink(w, p)}</b>`)
+										.join("<br>");
+						return `<tr class="${d?.slate ? "" : "undecided"}">
+			<td class="race"><a href="#/race/${w.id}">${esc(w.short)}</a></td>
+			<td>${d?.slate ? `<span class="badge ${d.slate}">${SLATE_LABEL[d.slate]}</span>` : '<span class="badge open">Not decided</span>'}</td>
+			<td class="picks">${d?.slate ? picks : ""}</td>
+			<td>${esc(d?.vote)}</td>
+			<td style="white-space:pre-wrap">${esc(d?.notes)}</td>
+			<td class="meta">${d?.updated_at ? esc(d.updated_by) + "<br>" + esc(fmtTime(d.updated_at)) : ""}</td></tr>`;
+					})
+					.join("");
+				$("#main").innerHTML = `<div class="review">
+		<h2>Final review</h2>
+		<p class="hint">The committee's decision for every ${esc(CFG.race.one)}. Questionnaires as of ${esc(S.data.generated)}.</p>
+		<div class="stats">
+			<div class="stat"><b>${ds.length} of ${ws.length}</b><span>${esc(CFG.race.many)} decided</span></div>
+			<div class="stat"><b>${endorsed}</b><span>candidates on the slate</span></div>
+			<div class="stat"><b>${ds.filter((d) => d.slate === "two").length}</b><span>${esc(CFG.race.many)} with two candidates</span></div>
+			<div class="stat"><b>${ds.filter((d) => d.slate === "none").length}</b><span>${esc(CFG.race.many)} with no endorsement</span></div>
+		</div>
+		<div class="toolbar"><label><input type="checkbox" id="only-open" ${onlyOpen ? "checked" : ""}> Show only ${esc(CFG.race.many)} not decided yet</label><button class="nav-btn" onclick="window.print()">Print</button></div>
+		<table class="rev"><thead><tr><th>${esc(cap(CFG.race.one))}</th><th>Decision</th><th>Slate</th><th>Vote</th><th>Notes</th><th>Last saved</th></tr></thead><tbody>${rows}</tbody></table>
+		${ballotNote(shown.flatMap((w) => slateOf(w).map((p) => [w, p])))}
+	</div>`;
+				$("#only-open").onchange = (e) => {
+					S.onlyOpen = e.target.checked;
+					renderReview();
+				};
+			}
+
+			function go(hash) {
+				if (S.dirty && !confirmLeave()) return;
+				S.dirty = false;
+				location.hash = hash;
+			}
+			function confirmLeave() {
+				return window.confirm("You have unsaved changes to this decision. Leave without saving?");
+			}
+
+			let lastHash = location.hash;
+			window.addEventListener("hashchange", () => {
+				if (S.dirty && !confirmLeave()) {
+					history.replaceState(null, "", lastHash);
+					return;
+				}
+				lastHash = location.hash;
+				route();
+			});
+			window.addEventListener("beforeunload", (e) => {
+				if (S.dirty) {
+					e.preventDefault();
+					e.returnValue = "";
+				}
+			});
+			document.addEventListener("keydown", (e) => {
+				if (!S.data || location.hash.startsWith("#/review")) return;
+				if (e.target.closest("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey)
+					return;
+				if (e.key === "/" && $("#find")) {
+					e.preventDefault();
+					$("#find").focus();
+					$("#find").select();
+					return;
+				}
+				if (e.key === "ArrowLeft") $("#prev")?.click();
+				if (e.key === "ArrowRight") $("#next")?.click();
+			});
+			document.documentElement.style.setProperty("--primary", CFG.colors.primary);
+			document.documentElement.style.setProperty("--accent", CFG.colors.accent);
+			document.title = `${CFG.title}: ${CFG.subtitle}`;
+			$("#title").innerHTML = `${esc(CFG.title)} <span>· ${esc(CFG.subtitle)}</span>`;
+			$("#tab-races").textContent = cap(CFG.race.many);
+			load();
+		</script>
+	</body>
+</html>

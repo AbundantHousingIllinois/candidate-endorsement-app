@@ -1,0 +1,136 @@
+// Runs the page's own script with made-up data and a stand-in DOM, and checks where
+// the ballot status marks and note show up.
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const html = readFileSync(new URL("../src/page.html", import.meta.url), "utf8");
+const code = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+const APP_CONFIG = {
+	...JSON.parse(readFileSync(new URL("../config.json", import.meta.url), "utf8")).app,
+	incumbentPrefix: "Cllr. ",
+};
+
+const stub = () => ({
+	innerHTML: "",
+	textContent: "",
+	value: "",
+	options: [],
+	style: {},
+	classList: { toggle() {} },
+	querySelectorAll: () => [],
+	querySelector: () => null,
+	addEventListener() {},
+});
+const els = {};
+const document = {
+	documentElement: { style: { setProperty() {} } },
+	querySelector: (s) => (s === "#qs" || s.startsWith("input") ? null : (els[s] ??= stub())),
+	addEventListener() {},
+	getElementById: () => null,
+};
+const window = { APP_CONFIG, addEventListener() {}, scrollTo() {} };
+const location = { hash: "", pathname: "/" };
+const ctx = vm.createContext({
+	document,
+	window,
+	location,
+	console,
+	setTimeout,
+	clearTimeout,
+	sessionStorage: { removeItem() {} },
+	fetch: () => new Promise(() => {}),
+});
+vm.runInContext(code, ctx);
+
+const person = (name, responded, incumbent = false) => ({
+	name,
+	responded,
+	eligible: responded,
+	incumbent,
+	submitted: "Dec 1",
+	answers: { 4: "Placeholder" },
+});
+const data = {
+	viewer: "x@example.com",
+	canEdit: true,
+	generated: "Dec 21, 2026",
+	questions: [{ col: 4, num: "1", text: "Placeholder?", label: "Placeholder?", kind: "text" }],
+	races: [
+		{ id: "1", name: "1st District", short: "1st", candidates: [person("Clear One", true, true)] },
+		{
+			id: "2",
+			name: "2nd District",
+			short: "2nd",
+			candidates: [
+				person("Pat Challenged", true, true),
+				person("Off Person", true),
+				person("Clear Two", true),
+			],
+		},
+	],
+	ballot: {
+		asOf: "2026-12-21",
+		source: "Board",
+		sourceUrl: "https://example.com/board",
+		races: {
+			2: [
+				{ name: "Pat Challenged", status: "challenged", note: "petition challenged. Test." },
+				{ name: "Off Person", status: "off", note: "removed from the ballot." },
+			],
+		},
+	},
+};
+const show = (hash, decisions = []) => {
+	location.hash = hash;
+	ctx.input = { data, decisions };
+	vm.runInContext(
+		"S.data = input.data; S.decisions = new Map(input.decisions.map((d) => [d.race, d])); route();",
+		ctx,
+	);
+	return els["#main"].innerHTML;
+};
+const count = (s, re) => (s.match(re) || []).length;
+
+const plain = show("#/race/1");
+assert.equal(count(plain, /Ballot status|class="bm/g), 0, "a race with no marks has no note");
+
+const marked = show("#/race/2");
+assert.match(marked, /Pat Challenged<a class="bm"[^>]*aria-label="petition challenged">\*<\/a>/);
+assert.match(marked, /Off Person<a class="bm off"[^>]*aria-label="off the ballot">†<\/a>/);
+assert.equal(count(marked, /class="bm/g), 2, "one mark per marked card, none on the others");
+assert.equal(count(marked, /<h3 id="ballot-h">/g), 1);
+assert.ok(
+	marked.indexOf("ballot-h") > marked.indexOf('id="qs"'),
+	"the note comes after the questions",
+);
+assert.match(marked, /\* Pat Challenged: petition challenged\. Test\./);
+assert.match(marked, /As of Dec 21, 2026/);
+for (const [, id] of marked.matchAll(/data-note="([^"]+)"/g))
+	assert.ok(marked.includes(`<p id="${id}"`), "each mark has a line to jump to");
+assert.equal(
+	count(
+		marked,
+		/<option value="Pat Challenged" aria-label="Cllr\. Pat Challenged, petition challenged">Cllr\. Pat Challenged\*</g,
+	),
+	2,
+	"both dropdowns",
+);
+assert.equal(count(marked, /<option value="Clear Two">Clear Two</g), 2);
+
+const decided = show("#/review", [
+	{ race: "1", slate: "one", pick1: "Clear One" },
+	{ race: "2", slate: "one", pick1: "Pat Challenged" },
+]);
+assert.equal(count(decided, /class="bm/g), 1);
+assert.match(decided, /\* Pat Challenged: petition challenged/);
+assert.doesNotMatch(decided, /Off Person/);
+assert.doesNotMatch(
+	show("#/review", [{ race: "1", slate: "one", pick1: "Clear One" }]),
+	/Ballot status/,
+);
+console.log("page.html: ballot status marks and note OK");
+
+// A template placeholder inside ordinary quotes would show up on the page as raw code.
+const raw = code.match(/'[^'`\n]*\$\{(?:esc|cap|CFG)\b[^'`\n]*'/);
+if (raw) throw new Error("Placeholder in a plain string: " + raw[0]);

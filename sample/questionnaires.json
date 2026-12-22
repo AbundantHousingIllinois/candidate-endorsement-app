@@ -1,0 +1,234 @@
+{
+	"generated": "Dec 20, 2026",
+	"questions": [
+		{
+			"col": 4,
+			"num": "1",
+			"text": "Link to your housing platform",
+			"label": "Link to your housing platform",
+			"kind": "text"
+		},
+		{
+			"col": 5,
+			"num": "2",
+			"text": "How should housing in your district change over the next decade?",
+			"label": "How should housing in your district change over the next decade?",
+			"kind": "text"
+		},
+		{
+			"col": 6,
+			"num": "3",
+			"text": "How would you improve community engagement?",
+			"label": "How would you improve community engagement?",
+			"kind": "text"
+		},
+		{
+			"col": 7,
+			"num": "4",
+			"text": "What would you do in your first 100 days?",
+			"label": "What would you do in your first 100 days?",
+			"kind": "text"
+		},
+		{
+			"col": 8,
+			"num": "5",
+			"text": "Do you support these policies?",
+			"label": "Four-unit buildings by right",
+			"kind": "choice"
+		},
+		{
+			"col": 9,
+			"num": "5",
+			"text": "Do you support these policies?",
+			"label": "Accessory dwelling units citywide",
+			"kind": "choice"
+		},
+		{
+			"col": 10,
+			"num": "5",
+			"text": "Do you support these policies?",
+			"label": "No parking minimums",
+			"kind": "choice"
+		},
+		{
+			"col": 11,
+			"num": "5",
+			"text": "Do you support these policies?",
+			"label": "Homes near transit",
+			"kind": "choice"
+		},
+		{
+			"col": 12,
+			"num": "5a",
+			"text": "If you answered \"Other\", please explain",
+			"label": "If you answered \"Other\", please explain",
+			"kind": "text"
+		}
+	],
+	"races": [
+		{
+			"id": "1",
+			"name": "1st District",
+			"short": "1st",
+			"candidates": [
+				{
+					"name": "Clover Meadowlark",
+					"incumbent": true,
+					"responded": true,
+					"submitted": "Dec 12, 2:20 PM",
+					"late": false,
+					"answers": {
+						"4": "https://example.com/meadowlark",
+						"5": "I want more homes of every size, so people can stay in the district as their lives change.\n\nI'd start with:\n\n- Vacant lots near the library\n- The old mill site\n- Corner stores with apartments above",
+						"6": "Post every proposal online, and hold meetings in the evening.",
+						"7": "Introduce a bill allowing four-unit buildings.",
+						"8": "Yes",
+						"9": "Yes",
+						"10": "Other",
+						"11": "Yes",
+						"12": "I'd end parking minimums near transit first, then review the rest after a year."
+					}
+				},
+				{
+					"name": "Hazel Thicketson",
+					"incumbent": false,
+					"responded": true,
+					"submitted": "Dec 14, 7:46 PM",
+					"late": false,
+					"answers": {
+						"4": "https://example.com/thicketson",
+						"5": "Growth should go on the main streets, not the side streets.",
+						"6": "Let block clubs review proposals first.",
+						"7": "Meet with every block club.",
+						"8": "No",
+						"9": "Yes",
+						"10": "No",
+						"11": "Yes",
+						"12": ""
+					}
+				}
+			]
+		},
+		{
+			"id": "2",
+			"name": "2nd District",
+			"short": "2nd",
+			"candidates": [
+				{
+					"name": "Ash Birchgrove",
+					"incumbent": true,
+					"responded": true,
+					"submitted": "Dec 11, 8:05 AM",
+					"late": false,
+					"answers": {
+						"4": "",
+						"5": "Keep what we have, and add homes where people ask for them.",
+						"6": "",
+						"7": "Finish the \"Main Street\" plan, with neighbors.",
+						"8": "No",
+						"9": "No",
+						"10": "No",
+						"11": "Yes",
+						"12": ""
+					}
+				},
+				{
+					"name": "Juniper Hollowell",
+					"incumbent": false,
+					"responded": true,
+					"submitted": "Dec 16, 9:10 PM",
+					"late": false,
+					"answers": {
+						"4": "https://example.com/hollowell",
+						"5": "Legalize small apartment buildings on every block, and let the market fill in the rest.",
+						"6": "Set a deadline for decisions, so no project waits forever.",
+						"7": "Repeal parking minimums, then speed up permits.",
+						"8": "Yes",
+						"9": "Yes",
+						"10": "Yes",
+						"11": "Yes",
+						"12": ""
+					}
+				},
+				{
+					"name": "Sage Fernwhistle",
+					"incumbent": false,
+					"responded": false
+				}
+			]
+		},
+		{
+			"id": "3",
+			"name": "3rd District",
+			"short": "3rd",
+			"candidates": [
+				{
+					"name": "Reed Marsh",
+					"incumbent": false,
+					"responded": true,
+					"submitted": "Dec 18, 4:40 PM",
+					"late": false,
+					"answers": {
+						"4": "https://example.com/marsh",
+						"5": "More homes by the station, more trees everywhere else.",
+						"6": "Translate every notice.",
+						"7": "Walk every block of the district.",
+						"8": "Yes",
+						"9": "Yes",
+						"10": "Yes",
+						"11": "Yes",
+						"12": ""
+					}
+				},
+				{
+					"name": "Willow Brooksong",
+					"incumbent": false,
+					"responded": true,
+					"submitted": "Dec 19, 10:00 AM",
+					"late": true,
+					"answers": {
+						"4": "",
+						"5": "Senior housing first.",
+						"6": "Hold office hours at the park.",
+						"7": "Fix the sidewalks.",
+						"8": "Other",
+						"9": "Yes",
+						"10": "Yes",
+						"11": "Yes",
+						"12": "Yes on corner lots. I'd like to see results before going further."
+					}
+				}
+			]
+		},
+		{
+			"id": "mayor",
+			"name": "Mayor",
+			"short": "Mayor",
+			"candidates": [
+				{
+					"name": "Basil Orchardly",
+					"incumbent": true,
+					"responded": false
+				},
+				{
+					"name": "Poppy Larkspurton",
+					"incumbent": false,
+					"responded": true,
+					"submitted": "Dec 15, 1:00 PM",
+					"late": false,
+					"answers": {
+						"4": "https://example.com/larkspurton",
+						"5": "A city that adds homes faster than it adds people.",
+						"6": "One website for every project, in plain language.",
+						"7": "Name a housing director with real authority.",
+						"8": "Yes",
+						"9": "Yes",
+						"10": "Yes",
+						"11": "Yes",
+						"12": ""
+					}
+				}
+			]
+		}
+	]
+}

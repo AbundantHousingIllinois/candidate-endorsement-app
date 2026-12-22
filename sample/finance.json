@@ -1,0 +1,88 @@
+{
+	"title": "Campaign money (made up)",
+	"asOf": "2026-12-19",
+	"largeLabel": "Large contributions since ($1,000+)",
+	"raisedSinceLabel": "Raised since the last election",
+	"note": "Say here where the figures come from and what they leave out.",
+	"races": {
+		"1": {
+			"Clover Meadowlark": [
+				{
+					"name": "Friends of Clover Meadowlark",
+					"url": "https://example.com/committees/1",
+					"report": {
+						"type": "Quarterly",
+						"end": "2026-09-30",
+						"fundsAvailable": 84200,
+						"raised": 21500,
+						"spent": 9800,
+						"debts": 0
+					},
+					"raisedSinceStart": 143000,
+					"largeSince": {
+						"after": "2026-09-30",
+						"total": 6500,
+						"count": 2,
+						"top": [
+							{
+								"donor": "Sampleville Gardeners",
+								"amount": 5000
+							},
+							{
+								"donor": "Fern Placeholder",
+								"amount": 1500
+							}
+						]
+					}
+				}
+			],
+			"Hazel Thicketson": []
+		},
+		"2": {
+			"Ash Birchgrove": [
+				{
+					"name": "Birchgrove for Sampleville",
+					"url": "https://example.com/committees/2",
+					"report": {
+						"type": "Quarterly",
+						"end": "2026-09-30",
+						"fundsAvailable": 32750,
+						"raised": 4000,
+						"spent": 6100,
+						"debts": 2500
+					},
+					"raisedSinceStart": 51000,
+					"largeSince": {
+						"after": "2026-09-30",
+						"total": 0,
+						"count": 0,
+						"top": []
+					}
+				}
+			],
+			"Juniper Hollowell": [
+				{
+					"name": "Hollowell 2027",
+					"url": "https://example.com/committees/3",
+					"formed": "2026-11-02",
+					"largeSince": {
+						"after": "2026-11-02",
+						"total": 7500,
+						"count": 2,
+						"top": [
+							{
+								"donor": "Sampleville Bike Club",
+								"amount": 5000
+							},
+							{
+								"donor": "Moss Placeholder",
+								"amount": 2500
+							}
+						]
+					}
+				}
+			],
+			"Sage Fernwhistle": []
+		}
+	}
+}

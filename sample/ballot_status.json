@@ -1,0 +1,24 @@
+{
+	"asOf": "2026-12-21",
+	"source": "Sampleville Board of Elections",
+	"sourceUrl": "https://example.com/ballot",
+	"expected": {
+		"JAN": "January (estimate)"
+	},
+	"challenged": [
+		{
+			"race": "2",
+			"name": "Juniper Hollowell",
+			"cases": ["014"],
+			"expected": "JAN",
+			"nextStep": "Hearing Dec 23"
+		}
+	],
+	"offBallot": [
+		{
+			"race": "3",
+			"name": "Willow Brooksong",
+			"how": "withdrew"
+		}
+	]
+}

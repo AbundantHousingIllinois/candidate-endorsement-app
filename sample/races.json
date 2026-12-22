@@ -1,0 +1,66 @@
+[
+	{
+		"id": "1",
+		"name": "1st District",
+		"short": "1st",
+		"candidates": [
+			{
+				"name": "Clover Meadowlark",
+				"incumbent": true
+			},
+			{
+				"name": "Hazel Thicketson",
+				"incumbent": false
+			}
+		]
+	},
+	{
+		"id": "2",
+		"name": "2nd District",
+		"short": "2nd",
+		"candidates": [
+			{
+				"name": "Ash Birchgrove",
+				"incumbent": true
+			},
+			{
+				"name": "Juniper Hollowell",
+				"incumbent": false
+			},
+			{
+				"name": "Sage Fernwhistle",
+				"incumbent": false
+			}
+		]
+	},
+	{
+		"id": "3",
+		"name": "3rd District",
+		"short": "3rd",
+		"candidates": [
+			{
+				"name": "Reed Marsh",
+				"incumbent": false
+			},
+			{
+				"name": "Willow Brooksong",
+				"incumbent": false
+			}
+		]
+	},
+	{
+		"id": "mayor",
+		"name": "Mayor",
+		"short": "Mayor",
+		"candidates": [
+			{
+				"name": "Basil Orchardly",
+				"incumbent": true
+			},
+			{
+				"name": "Poppy Larkspurton",
+				"incumbent": false
+			}
+		]
+	}
+]
