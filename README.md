@@ -31,6 +31,10 @@ Follow the **[setup guide](docs/setup.md)**. You'll need:
 - a free [GitHub](https://github.com/signup) account, which holds your copy of the app
 - a free [Cloudflare](https://dash.cloudflare.com/sign-up) account, which runs the website and stores your data
 
+When you have those accounts, this button makes your copy:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/AbundantHousingIllinois/candidate-endorsement-app)
+
 There are two steps after that: name your site, and add the answers. Maps, passwords and endorsement rules can wait.
 
 ![The Setup page, with two numbered steps for naming the site and adding answers](docs/images/setup.png)
