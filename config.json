@@ -1,24 +1,19 @@
 {
-	"app": {
-		"title": "Endorsement committee",
-		"subtitle": "Candidate questionnaires",
-		"race": { "one": "district", "many": "districts" },
-		"incumbentPrefix": "",
-		"incumbentTag": "Incumbent",
-		"electionYear": "2027",
-		"requireQuestionnaire": true,
-		"editorsAre": "committee leads",
-		"signInHelp": "Ask a committee lead for access.",
-		"colors": { "primary": "#1F4E5F", "accent": "#C8553D" }
+	"title": "Endorsement committee",
+	"subtitle": "Candidate questionnaires",
+	"race": {
+		"one": "district",
+		"many": "districts"
 	},
-	"import": {
-		"timestampColumn": "Timestamp",
-		"nameColumn": "Candidate name",
-		"raceColumn": "District",
-		"excludeColumns": ["Email Address"],
-		"dateOrder": "MDY",
-		"deadline": "2026-12-18 00:00",
-		"lateExceptions": [{ "race": "3", "name": "Reed Marsh", "until": "2026-12-19 00:00" }],
-		"ignoreNames": ["Test"]
-	}
+	"incumbentPrefix": "",
+	"incumbentTag": "Incumbent",
+	"electionYear": "2027",
+	"requireQuestionnaire": true,
+	"colors": {
+		"primary": "#1F4E5F",
+		"accent": "#C8553D"
+	},
+	"maxPicks": 2,
+	"picksByRace": {},
+	"intro": ""
 }

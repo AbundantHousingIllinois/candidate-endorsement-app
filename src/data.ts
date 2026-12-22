@@ -1,6 +1,7 @@
-// Picks the files to show. Once data/questionnaires.json exists, everything comes from
-// data/. Until then the app shows the made-up races in sample/. The two never mix.
+// The made-up sample the app shows until someone imports real answers, and the optional
+// extra sections. Real answers live in the database, never in this repository.
 import type { BallotStatus } from "./ballot.ts";
+import sampleQuestionnaires from "../sample/questionnaires.json";
 
 export interface Candidate {
 	name: string;
@@ -25,12 +26,13 @@ export interface Questionnaires {
 const own = import.meta.glob("../data/*.json", { eager: true, import: "default" });
 const sample = import.meta.glob("../sample/*.json", { eager: true, import: "default" });
 
-export const isSample = !own["../data/questionnaires.json"];
-// Every file except questionnaires.json is optional. A missing one hides its section.
-const read = (name: string) =>
-	(isSample ? sample[`../sample/${name}`] : own[`../data/${name}`]) ?? null;
-
-export const questionnaires = read("questionnaires.json") as Questionnaires;
-export const finance = read("finance.json");
-export const results = read("results.json");
-export const ballotStatus = read("ballot_status.json") as BallotStatus | null;
+export const sampleData = sampleQuestionnaires as unknown as Questionnaires;
+// Optional files. A missing one hides its section. The sample's never mix with real answers.
+export const extras = (isSample: boolean) => {
+	const read = (f: string) => (isSample ? sample[`../sample/${f}`] : own[`../data/${f}`]) ?? null;
+	return {
+		finance: read("finance.json"),
+		results: read("results.json"),
+		ballotStatus: read("ballot_status.json") as BallotStatus | null,
+	};
+};

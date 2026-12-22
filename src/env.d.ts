@@ -6,3 +6,8 @@ declare module "*.html?raw" {
 interface ImportMeta {
 	glob(pattern: string, options: { eager: true; import: "default" }): Record<string, unknown>;
 }
+
+declare module "*.csv?raw" {
+	const text: string;
+	export default text;
+}

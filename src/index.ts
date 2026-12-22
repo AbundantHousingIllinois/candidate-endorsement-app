@@ -1,219 +1,752 @@
 import { env } from "cloudflare:workers";
 import page from "./page.html?raw";
-import config from "../config.json";
+import loginPage from "./login.html?raw";
+import setupPage from "./setup.html?raw";
+import defaults from "../config.json";
 import { ballotMarks } from "./ballot.ts";
-import { ballotStatus, finance, isSample, questionnaires, results } from "./data.ts";
+import { extras, sampleData, type Questionnaires } from "./data.ts";
+import {
+	currentInterviews,
+	type Interview,
+	isPhoto,
+	photoBytes,
+	readDecisions,
+	readInterviews,
+	readPhotos,
+	readQuestionnaires,
+} from "./extras.ts";
+import {
+	type AuthSettings,
+	clearCookie,
+	loadAuth,
+	newAuth,
+	ROLES,
+	type PasswordRole,
+	roleFor,
+	saveAuth,
+	sessionCookie,
+	setPassword,
+	type Viewer,
+	viewer,
+} from "./auth.ts";
+import {
+	build,
+	guessMapping,
+	type Mapping,
+	parseCsv,
+	parseRoster,
+	type Roster,
+	rosterFromRows,
+	rosterText,
+} from "./importer.ts";
+import {
+	claimContent,
+	type Decision,
+	deleteContent,
+	deleteEverything,
+	deletePractice,
+	ensureSchema,
+	getAll,
+	getContent,
+	getDecisions,
+	getKeys,
+	getLog,
+	patchContent,
+	putDecision,
+	replaceAll,
+	setContent,
+	TooBig,
+} from "./store.ts";
 
-type Slate = "none" | "one" | "two";
-interface Decision {
-	race: string;
-	slate: Slate | null;
-	pick1: string | null;
-	pick2: string | null;
-	vote: string | null;
-	notes: string | null;
-	updated_by: string | null;
-	updated_at: string | null;
+type Settings = Omit<typeof defaults, "picksByRace"> & {
+	/** Races with their own limit, by race id. */
+	picksByRace: Record<string, number>;
+};
+interface Maps {
+	credit: string;
+	shapes: Record<string, { type: "Polygon" | "MultiPolygon"; coordinates: unknown[] }>;
 }
-
-// Only the "app" part of config.json goes to the browser. "import" can name candidates.
-const app = config.app;
 
 const SECURITY_HEADERS = {
 	"Cache-Control": "no-store",
 	"X-Robots-Tag": "noindex, nofollow",
 	"X-Frame-Options": "DENY",
 	"X-Content-Type-Options": "nosniff",
-	"Referrer-Policy": "no-referrer",
+	// Not "no-referrer": browsers would then send "Origin: null" with the sign-in form.
+	"Referrer-Policy": "same-origin",
 };
-
-const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
 	new Response(JSON.stringify(body), {
 		status,
-		headers: { "Content-Type": "application/json; charset=utf-8", ...SECURITY_HEADERS },
+		headers: { "Content-Type": "application/json; charset=utf-8", ...SECURITY_HEADERS, ...extra },
 	});
+const bad = (error: string, status = 400) => json({ error }, status);
+class Refused extends Error {}
 
 // "<" is escaped so no setting can close the script tag early.
-const html = page.replace('"__APP_CONFIG__"', () => JSON.stringify(app).replace(/</g, "\\u003c"));
+const html = (source: string, app: unknown, status = 200, extra: Record<string, string> = {}) =>
+	new Response(
+		source.replace('"__APP_CONFIG__"', () => JSON.stringify(app).replace(/</g, "\\u003c")),
+		{
+			status,
+			headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS, ...extra },
+		},
+	);
 
-// Who is signed in. Cloudflare Access must have authenticated the request;
-// anything else is refused, so the app stays closed even if Access is turned off.
-// For local development, cloudflare.config.ts simulates an Access identity.
-async function viewer(ctx: ExecutionContext): Promise<string | null> {
-	const access = (
-		ctx as ExecutionContext & {
-			access?: { getIdentity(): Promise<{ email?: string } | undefined> };
-		}
-	).access;
-	if (access) {
-		const id = await access.getIdentity();
-		return id?.email ?? "signed-in user";
+const clean = (v: unknown, max = 2000): string | null =>
+	typeof v === "string" ? v.trim().slice(0, max) || null : null;
+
+const loadSettings = async (): Promise<Settings> => ({
+	...defaults,
+	...(await getContent<Partial<Settings>>("settings")),
+});
+
+async function loadRaces(settings: Settings) {
+	const own = await getContent<Questionnaires>("questionnaires");
+	const q = own ?? sampleData;
+	const races = q.races.map((r) => ({
+		...r,
+		candidates: r.candidates.map((c) => ({
+			...c,
+			eligible: c.responded || !settings.requireQuestionnaire,
+		})),
+	}));
+	return { isSample: !own, generated: q.generated, questions: q.questions, races };
+}
+
+// What members and the public get. Each field is named, so anything added to the app later
+// stays out of their view until someone adds it here.
+function answersOnly(d: Awaited<ReturnType<typeof loadRaces>>) {
+	return {
+		questions: d.questions,
+		races: d.races.map((r) => ({
+			id: r.id,
+			name: r.name,
+			short: r.short,
+			candidates: r.candidates.map((c) => ({
+				name: c.name,
+				incumbent: c.incumbent,
+				responded: c.responded,
+				answers: c.answers,
+			})),
+		})),
+	};
+}
+
+// asMember: a committee member looking at the public view.
+async function getData(who: Viewer, asMember: boolean): Promise<Response> {
+	const settings = await loadSettings();
+	const [d, maps] = await Promise.all([loadRaces(settings), getContent<Maps>("maps")]);
+	const mapInfo =
+		d.isSample || !maps ? null : { credit: maps.credit, races: Object.keys(maps.shapes) };
+	if (asMember || who.role === "member" || who.role === "public") {
+		const role = who.role === "public" ? "public" : "member";
+		if (d.isSample) return bad("The candidates' answers aren't here yet. Check back soon.", 404);
+		return json({
+			role,
+			...(who.role !== role ? { preview: true } : {}),
+			maps: mapInfo,
+			...answersOnly(d),
+		});
 	}
-	return null;
-}
-
-// Create the tables on first use, so no separate migration step is needed.
-let schemaReady: Promise<unknown> | null = null;
-function ensureSchema() {
-	schemaReady ??= env.DB.batch([
-		env.DB.prepare(`CREATE TABLE IF NOT EXISTS decisions (
-			race TEXT PRIMARY KEY, slate TEXT CHECK (slate IN ('none', 'one', 'two')),
-			pick1 TEXT, pick2 TEXT, vote TEXT, notes TEXT, updated_by TEXT, updated_at TEXT)`),
-		env.DB.prepare(`CREATE TABLE IF NOT EXISTS decision_log (
-			id INTEGER PRIMARY KEY AUTOINCREMENT, race TEXT NOT NULL, slate TEXT,
-			pick1 TEXT, pick2 TEXT, vote TEXT, notes TEXT, updated_by TEXT, updated_at TEXT)`),
-	]).catch((e) => {
-		schemaReady = null;
-		throw e;
+	const { finance, results, ballotStatus } = extras(d.isSample);
+	return json({
+		role: who.role,
+		viewer: who.name,
+		canSignOut: !who.access,
+		canEdit: who.role === "editor",
+		...d,
+		maps: mapInfo,
+		finance,
+		results,
+		// Only marks for candidates who can be endorsed go to the page, not the whole list.
+		ballot: ballotStatus && {
+			asOf: ballotStatus.asOf,
+			source: ballotStatus.source,
+			sourceUrl: ballotStatus.sourceUrl,
+			races: ballotMarks(d.races, ballotStatus),
+		},
+		decisions: await getDecisions(),
+		interviews: currentInterviews(await getAll<Interview>("interview:"), d.races),
+		photos: await getKeys("photo:"),
 	});
-	return schemaReady;
 }
 
-// Only people on the EDITORS list (a Worker secret: comma-separated emails) can
-// edit and save the Committee vote box. Anyone else Access lets in sees it
-// read-only. If EDITORS isn't set, nobody can edit.
-function canEdit(email: string): boolean {
-	const editors = String((env as { EDITORS?: string }).EDITORS ?? "")
-		.split(",")
-		.map((e) => e.trim().toLowerCase())
-		.filter(Boolean);
-	return editors.includes(email.trim().toLowerCase());
+// Send only what changed: { candidates } or { participants }.
+async function saveInterview(
+	id: string,
+	body: Record<string, unknown>,
+	who: Viewer,
+): Promise<Response> {
+	const settings = await loadSettings();
+	const race = (await loadRaces(settings)).races.find((r) => r.id === id);
+	if (!race) return bad(`Unknown ${settings.race.one}`, 404);
+	const change: Partial<Interview> = {};
+	if (Array.isArray(body.candidates)) {
+		const names = [...new Set(body.candidates)];
+		if (!names.every((n) => race.candidates.some((c) => c.name === n)))
+			return bad(`That candidate isn't in this ${settings.race.one}`);
+		change.candidates = names as string[];
+	}
+	if (typeof body.participants === "string") change.participants = clean(body.participants) ?? "";
+	if (!Object.keys(change).length) return bad("Nothing to save");
+	change.updated_by = who.name || "An editor";
+	change.updated_at = new Date().toISOString();
+	const saved = await patchContent<Interview>(`interview:${id}`, change);
+	return json(currentInterviews({ [id]: saved }, [race])[0]);
 }
 
-// Who can be endorsed: everyone, or only questionnaire respondents (config.json).
-const races = questionnaires.races.map((r) => ({
-	...r,
-	candidates: r.candidates.map((c) => ({
-		...c,
-		eligible: c.responded || !app.requireQuestionnaire,
-	})),
-}));
-const eligible = new Map(
-	races.map((r) => [r.id, new Set(r.candidates.filter((c) => c.eligible).map((c) => c.name))]),
-);
-
-// Only marks for candidates who can be endorsed go to the page, not the whole list.
-const ballot = ballotStatus && {
-	asOf: ballotStatus.asOf,
-	source: ballotStatus.source,
-	sourceUrl: ballotStatus.sourceUrl,
-	races: ballotMarks(races, ballotStatus),
-};
-
-function clean(v: unknown, max = 2000): string | null {
-	if (typeof v !== "string") return null;
-	const t = v.trim().slice(0, max);
-	return t || null;
+async function savePhoto(b: Record<string, unknown>): Promise<Response> {
+	const d = await loadRaces(await loadSettings());
+	if (d.isSample) return bad("Import your own candidates first.");
+	const race = d.races.find((r) => r.id === b.race);
+	if (!race?.candidates.some((c) => c.name === b.name)) return bad("Unknown candidate", 404);
+	const key = `photo:${race.id}:${b.name as string}`;
+	if (b.image === null) await deleteContent(key);
+	else if (isPhoto(b.image)) await setContent(key, b.image);
+	else return bad("That photo couldn't be read. Try a JPEG or PNG.");
+	return json({ photos: await getKeys("photo:") });
 }
 
 async function saveDecision(
-	race: string,
+	id: string,
 	body: Record<string, unknown>,
-	who: string,
+	who: Viewer,
 ): Promise<Response> {
-	const names = eligible.get(race);
-	if (!names) return json({ error: `Unknown ${app.race.one}` }, 404);
-
-	const slate = (body.slate ?? null) as Slate | null;
-	if (slate !== null && !["none", "one", "two"].includes(slate))
-		return json({ error: "Bad slate choice" }, 400);
-
-	let pick1 = clean(body.pick1, 200);
-	let pick2 = clean(body.pick2, 200);
-	if (slate === "none" || slate === null) pick1 = pick2 = null;
-	if (slate === "one") pick2 = null;
-	for (const p of [pick1, pick2])
-		if (p && !names.has(p))
-			return json({ error: `${p} can't be endorsed in this ${app.race.one}` }, 400);
-	if (pick1 && pick1 === pick2) return json({ error: "Pick two different candidates" }, 400);
-	if ((slate === "one" && !pick1) || (slate === "two" && !(pick1 && pick2)))
-		return json({ error: "Choose the candidates on the slate" }, 400);
-
-	const row = {
-		slate,
-		pick1,
-		pick2,
+	const settings = await loadSettings();
+	const race = (await loadRaces(settings)).races.find((r) => r.id === id);
+	if (!race) return bad(`Unknown ${settings.race.one}`, 404);
+	const choice = (body.choice ?? null) as Decision["choice"];
+	if (choice !== null && choice !== "none" && choice !== "endorse") return bad("Bad choice");
+	const picks =
+		choice === "endorse" && Array.isArray(body.picks)
+			? body.picks.map((p) => clean(p, 200) ?? "")
+			: [];
+	if (choice === "endorse" && !picks.length) return bad("Choose at least one candidate");
+	const limit = limitFor(settings, id);
+	if (picks.length > limit) return bad(`Choose no more than ${limit}`);
+	if (new Set(picks).size !== picks.length) return bad("Each candidate can be chosen once");
+	for (const p of picks)
+		if (!race.candidates.some((c) => c.eligible && c.name === p))
+			return bad(`${p || "That candidate"} can't be endorsed in this ${settings.race.one}`);
+	const d: Decision = {
+		race: id,
+		choice,
+		picks,
 		vote: clean(body.vote, 200),
-		notes: clean(body.notes),
-		updated_by: who,
+		notes: clean(body.notes, 5000),
+		updated_by: who.name || "An editor",
 		updated_at: new Date().toISOString(),
 	};
-	const values = [
-		race,
-		row.slate,
-		row.pick1,
-		row.pick2,
-		row.vote,
-		row.notes,
-		row.updated_by,
-		row.updated_at,
+	await putDecision(d);
+	return json(d);
+}
+
+// Opens in Excel or Google Sheets. Text that could run as a formula gets a leading apostrophe.
+const csvCell = (v: unknown) => {
+	const s = v === null || v === undefined ? "" : String(v as string | number);
+	return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`;
+};
+const csv = (rows: unknown[][]) =>
+	"\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+const download = (body: string, name: string, type: string) =>
+	new Response(body, {
+		headers: {
+			"Content-Type": `${type}; charset=utf-8`,
+			"Content-Disposition": `attachment; filename="${name}"`,
+			...SECURITY_HEADERS,
+		},
+	});
+
+async function decisionsFile(): Promise<Response> {
+	const settings = await loadSettings();
+	const [{ races }, decisions] = await Promise.all([loadRaces(settings), getDecisions()]);
+	const rows = races.map((r) => {
+		const d = decisions.find((x) => x.race === r.id);
+		return [
+			r.name,
+			d?.choice === "endorse" ? "Endorse" : d?.choice === "none" ? "No endorsement" : "Not decided",
+			d?.picks.join("; "),
+			d?.vote,
+			d?.notes,
+			d?.updated_by,
+			d?.updated_at,
+		];
+	});
+	const one = settings.race.one;
+	return download(
+		csv([
+			[
+				one[0].toUpperCase() + one.slice(1),
+				"Decision",
+				"Candidates",
+				"Vote",
+				"Notes",
+				"Last saved by",
+				"Last saved (UTC)",
+			],
+			...rows,
+		]),
+		`endorsement-decisions-${new Date().toISOString().slice(0, 10)}.csv`,
+		"text/csv",
+	);
+}
+
+// --- Setup, for editors ---
+
+const atMost20 = (v: unknown) => (Number(v) >= 1 ? Math.min(20, Math.round(Number(v))) : undefined);
+/** How many candidates the committee can endorse in this race. */
+const limitFor = (s: Settings, race: string) => s.picksByRace?.[race] ?? s.maxPicks;
+
+function readSettings(b: Record<string, unknown>, now: Settings): Settings {
+	const race = (b.race ?? {}) as Record<string, unknown>,
+		colors = (b.colors ?? {}) as Record<string, unknown>;
+	const color = (v: unknown, was: string) =>
+		typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : was;
+	return {
+		title: clean(b.title, 100) ?? now.title,
+		subtitle: clean(b.subtitle, 100) ?? now.subtitle,
+		intro: typeof b.intro === "string" ? (clean(b.intro, 1000) ?? "") : now.intro,
+		race: { one: clean(race.one, 30) ?? now.race.one, many: clean(race.many, 30) ?? now.race.many },
+		incumbentPrefix:
+			typeof b.incumbentPrefix === "string"
+				? b.incumbentPrefix.trim().slice(0, 20) + (b.incumbentPrefix.trim() ? " " : "")
+				: now.incumbentPrefix,
+		incumbentTag: clean(b.incumbentTag, 30) ?? now.incumbentTag,
+		electionYear: clean(b.electionYear, 10) ?? now.electionYear,
+		requireQuestionnaire:
+			typeof b.requireQuestionnaire === "boolean"
+				? b.requireQuestionnaire
+				: now.requireQuestionnaire,
+		maxPicks: atMost20(b.maxPicks) ?? now.maxPicks,
+		picksByRace:
+			b.picksByRace && typeof b.picksByRace === "object"
+				? Object.fromEntries(
+						Object.entries(b.picksByRace)
+							.filter(([id, n]) => /^[a-z0-9-]{1,60}$/.test(id) && atMost20(n))
+							.map(([id, n]) => [id, atMost20(n)!]),
+					)
+				: (now.picksByRace ?? {}),
+		colors: {
+			primary: color(colors.primary, now.colors.primary),
+			accent: color(colors.accent, now.colors.accent),
+		},
+	};
+}
+
+function readMapping(v: unknown, head: string[]): Mapping {
+	const g = guessMapping(head);
+	if (!v || typeof v !== "object") return g;
+	const m = v as Partial<Mapping>;
+	const column = (c: unknown, fallback: string) =>
+		typeof c === "string" && head.includes(c) ? c : fallback;
+	return {
+		timestampColumn: m.timestampColumn === null ? null : column(m.timestampColumn, "") || null,
+		nameColumn: column(m.nameColumn, g.nameColumn),
+		raceColumn: column(m.raceColumn, g.raceColumn),
+		officeColumn: m.officeColumn === undefined ? null : column(m.officeColumn, "") || null,
+		excludeColumns: Array.isArray(m.excludeColumns)
+			? m.excludeColumns.filter((c) => typeof c === "string")
+			: g.excludeColumns,
+		dateOrder: m.dateOrder === "DMY" ? "DMY" : "MDY",
+		deadline: clean(m.deadline, 30),
+		matches: Object.fromEntries(
+			Object.entries(m.matches ?? {}).filter(([, x]) => typeof x === "string"),
+		),
+	};
+}
+
+// Reads the CSV and reports what it found. With save: true and nothing left to fix, saves it.
+// The CSV itself isn't kept, so contact columns are never stored.
+async function importAnswers(b: Record<string, unknown>): Promise<Response> {
+	if (typeof b.csv !== "string" || !b.csv.trim()) return bad("Choose a CSV file first.");
+	const first = b.csv.slice(0, b.csv.indexOf("\n") + 1 || undefined);
+	const comma =
+		!first.includes(",") && first.includes(";")
+			? ";"
+			: !first.includes(",") && first.includes("\t")
+				? "\t"
+				: ",";
+	const rows = parseCsv(b.csv, comma);
+	if (rows.length < 2)
+		return bad(
+			"This file has no responses. It needs a row of questions, then one row for each response.",
+		);
+	const head = rows[0].map((h) => h.trim());
+	const twice = head.find((h, i) => h && head.indexOf(h) !== i);
+	if (twice)
+		return bad(
+			`Two columns are named "${twice}". Rename one in the spreadsheet, then export it again.`,
+		);
+	const mapping = readMapping(b.mapping, head);
+	const before = (await getContent<Roster[]>("roster")) ?? [];
+	// Until the first import, any decisions are practice ones for the made-up sample.
+	const firstTime = !(await getContent("questionnaires"));
+	const found = { columns: head.filter(Boolean), rows: rows.length - 1, mapping };
+	if (!mapping.nameColumn || !mapping.raceColumn)
+		return json({ ...found, roster: rosterText(before), needsColumns: true });
+
+	const suggested = before.length
+		? rosterText(before)
+		: rosterFromRows(rows, mapping, (await loadSettings()).race.one);
+	const text = typeof b.roster === "string" ? b.roster : suggested;
+	const roster = parseRoster(text, before);
+	// The browser knows what day it is there. This server is on UTC.
+	const generated =
+		clean(b.today, 30) ?? new Date().toLocaleDateString("en-US", { dateStyle: "medium" });
+	const r = build(rows, roster, mapping, generated);
+	const summary = {
+		responses: r.responses,
+		leftOut: r.leftOut,
+		problems: r.problems,
+		repeats: r.repeats,
+		contact: r.contact,
+		questions: r.data.questions.map((q) =>
+			q.kind === "choice" ? `${q.text} [${q.label}]` : q.text,
+		),
+		races: roster.map((x) => ({
+			id: x.id,
+			name: x.name,
+			candidates: r.data.races
+				.find((y) => y.id === x.id)!
+				.candidates.map((c) => ({ name: c.name, responded: c.responded })),
+		})),
+	};
+	// A decision for a race or candidate that's no longer listed would silently disappear.
+	const lost = (firstTime ? [] : await getDecisions())
+		.filter((d) => d.choice)
+		.filter((d) => {
+			const race = roster.find((x) => x.id === d.race);
+			return !race || d.picks.some((p) => !race.candidates.some((c) => c.name === p));
+		})
+		.map(
+			(d) =>
+				`${before.find((x) => x.id === d.race)?.name ?? d.race}${d.picks.length ? ` (${d.picks.join(", ")})` : ""}`,
+		);
+	const ready = !r.problems.length && !lost.length;
+	if (b.save === true && ready) {
+		if (firstTime) await deletePractice();
+		await setContent("questionnaires", r.data);
+		await setContent("roster", roster);
+		await setContent("mapping", mapping);
+	}
+	return json({ ...found, roster: text, ...summary, lost, saved: b.save === true && ready });
+}
+
+function readMaps(b: Record<string, unknown>, roster: Roster[]): Maps {
+	const shapes: Maps["shapes"] = {};
+	const inRange = (c: unknown): boolean =>
+		Array.isArray(c) &&
+		c.length > 0 &&
+		(typeof c[0] === "number"
+			? c.length >= 2 && Math.abs(c[0]) <= 180 && typeof c[1] === "number" && Math.abs(c[1]) <= 90
+			: c.every(inRange));
+	for (const [id, g] of Object.entries(
+		(b.shapes ?? {}) as Record<string, Maps["shapes"][string]>,
+	)) {
+		if (!roster.some((r) => r.id === id)) continue;
+		if (!["Polygon", "MultiPolygon"].includes(g?.type) || !inRange(g.coordinates))
+			throw new Refused(
+				"This file's coordinates aren't longitude and latitude. Download it as GeoJSON in WGS 84.",
+			);
+		shapes[id] = { type: g.type, coordinates: g.coordinates };
+	}
+	return { credit: clean(b.credit, 200) ?? "", shapes };
+}
+
+// Puts back a downloaded backup. Passwords and who can see the site stay as they are now.
+async function restore(b: Record<string, unknown>): Promise<Response> {
+	const f = (b.backup ?? {}) as Record<string, unknown>;
+	const questionnaires = readQuestionnaires(f.questionnaires);
+	if (!questionnaires)
+		return bad("This isn't a full backup from this app, or it was made before any answers.");
+	const roster: Roster[] = questionnaires.races.map((r) => ({
+		id: r.id,
+		name: r.name,
+		short: r.short,
+		candidates: r.candidates.map((c) => ({ name: c.name, incumbent: c.incumbent })),
+	}));
+	const m = (f.mapping ?? null) as Partial<Mapping> | null;
+	const columns = m && [
+		m.nameColumn,
+		m.raceColumn,
+		m.officeColumn,
+		m.timestampColumn,
+		...(Array.isArray(m.excludeColumns) ? m.excludeColumns : []),
 	];
-	await env.DB.batch([
-		env.DB.prepare(
-			`INSERT INTO decisions (race, slate, pick1, pick2, vote, notes, updated_by, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-			 ON CONFLICT(race) DO UPDATE SET slate = ?2, pick1 = ?3, pick2 = ?4, vote = ?5, notes = ?6, updated_by = ?7, updated_at = ?8`,
-		).bind(...values),
-		env.DB.prepare(
-			`INSERT INTO decision_log (race, slate, pick1, pick2, vote, notes, updated_by, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
-		).bind(...values),
-	]);
-	return json({ race, ...row });
+	const keyed = (prefix: string, all: Record<string, unknown>) =>
+		Object.entries(all).map(([k, v]) => [prefix + k, v]);
+	const decisions = readDecisions(f.decisions);
+	await replaceAll(
+		{
+			settings: readSettings((f.settings ?? {}) as Record<string, unknown>, defaults),
+			questionnaires,
+			roster,
+			mapping: columns && readMapping(m, columns.filter((c) => typeof c === "string") as string[]),
+			maps: f.maps ? readMaps(f.maps as Record<string, unknown>, roster) : null,
+			...Object.fromEntries(keyed("interview:", readInterviews(f.interviews))),
+			...Object.fromEntries(keyed("photo:", readPhotos(f.photos))),
+		},
+		decisions,
+		readDecisions(f.log),
+	);
+	return json({ races: roster.length, decisions: decisions.filter((d) => d.choice).length });
+}
+
+async function setup(
+	action: string,
+	request: Request,
+	who: Viewer,
+	auth: AuthSettings,
+): Promise<Response> {
+	if (request.method === "GET" && action === "") {
+		const [settings, roster, mapping, maps, q] = await Promise.all([
+			loadSettings(),
+			getContent<Roster[]>("roster"),
+			getContent<Mapping>("mapping"),
+			getContent<Maps>("maps"),
+			getContent<Questionnaires>("questionnaires"),
+		]);
+		return json({
+			settings,
+			mapping,
+			races: roster ?? [],
+			roster: rosterText(roster ?? []),
+			responses: q?.races.flatMap((r) => r.candidates).filter((c) => c.responded).length ?? 0,
+			generated: q?.generated ?? null,
+			maps: maps ? { credit: maps.credit, races: Object.keys(maps.shapes) } : null,
+			passwords: Object.fromEntries(ROLES.map((r) => [r, !!auth.hashes[r]])),
+			public: auth.public,
+			access: !!who.access,
+		});
+	}
+	if (request.method === "GET" && action === "backup") {
+		const [settings, roster, mapping, maps, questionnaires, decisions, log, interviews, photos] =
+			await Promise.all([
+				loadSettings(),
+				getContent("roster"),
+				getContent("mapping"),
+				getContent("maps"),
+				getContent("questionnaires"),
+				getDecisions(),
+				getLog(),
+				getAll("interview:"),
+				getAll("photo:"),
+			]);
+		const made = new Date().toISOString();
+		return json(
+			{
+				made,
+				settings,
+				roster,
+				mapping,
+				maps,
+				questionnaires,
+				decisions,
+				log,
+				interviews,
+				photos,
+			},
+			200,
+			{
+				"Content-Disposition": `attachment; filename="endorsement-backup-${made.slice(0, 10)}.json"`,
+			},
+		);
+	}
+	if (request.method === "GET" && action === "decisions") return decisionsFile();
+	if (request.method !== "POST") return bad("Not found", 404);
+	const b = await readBody(request);
+	switch (action) {
+		case "settings": {
+			const s = readSettings(b, await loadSettings());
+			await setContent("settings", s);
+			// Decisions made under the old rules stay, so say which ones no longer fit.
+			const { races } = await loadRaces(s);
+			const broken = (await getDecisions()).flatMap((d) => {
+				const r = races.find((x) => x.id === d.race);
+				const fits =
+					d.picks.length <= limitFor(s, d.race) &&
+					d.picks.every((p) => r?.candidates.some((c) => c.name === p && c.eligible));
+				return r && !fits ? [r.name] : [];
+			});
+			return json({ settings: s, broken });
+		}
+		case "import":
+			return importAnswers(b);
+		case "maps": {
+			const maps = readMaps(b, (await getContent<Roster[]>("roster")) ?? []);
+			await setContent("maps", maps);
+			return json({ races: Object.keys(maps.shapes) });
+		}
+		case "password": {
+			const role = b.role as PasswordRole;
+			if (!ROLES.includes(role)) return bad("Unknown group");
+			if (b.off === true) {
+				if (role === "editor") return bad("Editors always need a password.");
+				delete auth.hashes[role];
+				await saveAuth(auth);
+				return json({ off: true });
+			}
+			const password = await setPassword(auth, role);
+			await saveAuth(auth);
+			// A new editor password signs out every editor, so keep this one signed in.
+			const cookie =
+				role === "editor" && !who.access
+					? { "Set-Cookie": await sessionCookie(new URL(request.url), auth, role, who.name) }
+					: undefined;
+			return json({ password }, 200, cookie);
+		}
+		case "public": {
+			if (b.on === true && !(await getContent("questionnaires")))
+				return bad("Import the answers first.");
+			auth.public = b.on === true;
+			await saveAuth(auth);
+			return json({ public: auth.public });
+		}
+		case "restore":
+			return restore(b);
+		case "delete":
+			if (b.confirm !== "delete everything") return bad('Type "delete everything" to confirm.');
+			await deleteEverything();
+			return json({ deleted: true }, 200, { "Set-Cookie": clearCookie(new URL(request.url)) });
+	}
+	return bad("Not found", 404);
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+	if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json")
+		throw new Refused("Expected JSON");
+	const b: unknown = await request.json().catch(() => null);
+	if (!b || typeof b !== "object" || Array.isArray(b)) throw new Refused("Bad JSON");
+	return b as Record<string, unknown>;
+}
+
+async function signIn(
+	request: Request,
+	url: URL,
+	auth: AuthSettings,
+	app: Settings,
+): Promise<Response> {
+	const again = (message: string, status: number) => html(loginPage, { ...app, message }, status);
+	const limiter = (
+		env as { LOGIN_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> } }
+	).LOGIN_LIMIT;
+	const key = request.headers.get("CF-Connecting-IP") ?? "local";
+	if (limiter && !(await limiter.limit({ key })).success)
+		return again("Too many tries. Wait a minute, then try again.", 429);
+	const form = await request.formData().catch(() => null);
+	const typed = form?.get("password");
+	const role = await roleFor(auth, typeof typed === "string" ? typed : "");
+	if (!role) return again("That password isn't right.", 401);
+	const cookie = await sessionCookie(url, auth, role, clean(form?.get("name"), 60) ?? "");
+	return new Response(null, {
+		status: 303,
+		headers: { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": cookie },
+	});
+}
+
+async function handle(request: Request, ctx: ExecutionContext): Promise<Response> {
+	const url = new URL(request.url),
+		path = url.pathname;
+	// Other websites can't send changes here with someone's sign-in.
+	if (!["GET", "HEAD"].includes(request.method) && request.headers.get("Origin") !== url.origin)
+		return bad("Please try again from the site itself.", 403);
+	await ensureSchema();
+	let auth = await loadAuth();
+	const who = await viewer(request, ctx, auth);
+
+	// A brand-new site: the first person to open it sets it up and becomes its editor.
+	if (!auth) {
+		if (path === "/api/claim" && request.method === "POST" && !who) {
+			const b = await readBody(request);
+			const fresh = newAuth();
+			const password = await setPassword(fresh, "editor");
+			if (!(await claimContent("auth", fresh)))
+				return bad("Someone already set up this site.", 409);
+			return json({ password }, 200, {
+				"Set-Cookie": await sessionCookie(url, fresh, "editor", clean(b.name, 60) ?? ""),
+			});
+		}
+		if (!who)
+			return path.startsWith("/api/")
+				? bad("Not set up yet", 403)
+				: html(setupPage, { ...defaults, claim: true });
+		await claimContent("auth", newAuth());
+		auth = (await loadAuth())!;
+	}
+
+	const app = await loadSettings();
+	if (path === "/login" && !who?.access) {
+		if (request.method === "POST") return signIn(request, url, auth, app);
+		return html(loginPage, app);
+	}
+	if (path === "/logout" && request.method === "POST")
+		return new Response(null, {
+			status: 303,
+			headers: { Location: "/login", "Set-Cookie": clearCookie(url) },
+		});
+	if (!who) return path.startsWith("/api/") ? bad("Sign in first", 401) : html(loginPage, app, 401);
+
+	const get = request.method === "GET" || request.method === "HEAD";
+	if (path === "/" && get)
+		return html(page, app, 200, who.role === "public" ? { "X-Robots-Tag": "all" } : {});
+	if (path === "/api/data" && get) return getData(who, url.searchParams.get("view") === "public");
+	const map = path.match(/^\/api\/map\/([a-z0-9-]{1,60})$/);
+	if (map && get) {
+		const maps = await getContent<Maps>("maps");
+		return maps && Object.hasOwn(maps.shapes, map[1])
+			? json(maps.shapes[map[1]])
+			: bad("No map", 404);
+	}
+
+	const decision = path.match(/^\/api\/decisions\/([a-z0-9-]{1,60})$/);
+	const photo = path.match(/^\/api\/photo\/([a-z0-9-]{1,60})$/);
+	if (photo && get) {
+		if (who.role !== "editor" && who.role !== "committee") return bad("Not found", 404);
+		const image = await getContent<string>(
+			`photo:${photo[1]}:${url.searchParams.get("name") ?? ""}`,
+		);
+		if (!image) return bad("No photo", 404);
+		return new Response(photoBytes(image), {
+			headers: { ...SECURITY_HEADERS, "Content-Type": "image/jpeg" },
+		});
+	}
+	const interview = path.match(/^\/api\/interviews\/([a-z0-9-]{1,60})$/);
+	const toSetup = path === "/setup" || path.startsWith("/api/setup");
+	if (!decision && !interview && path !== "/api/photo" && !toSetup) return bad("Not found", 404);
+	if (who.role !== "editor")
+		return path === "/setup" ? html(loginPage, app, 403) : bad("Only editors can do this", 403);
+	if (decision)
+		return request.method === "PUT"
+			? saveDecision(decision[1], await readBody(request), who)
+			: bad("Not found", 404);
+	if (interview)
+		return request.method === "PUT"
+			? saveInterview(interview[1], await readBody(request), who)
+			: bad("Not found", 404);
+	if (path === "/api/photo")
+		return request.method === "PUT" ? savePhoto(await readBody(request)) : bad("Not found", 404);
+	if (path === "/setup" && get) return html(setupPage, app);
+	const action = path.match(/^\/api\/setup(?:\/([a-z]+))?$/);
+	return action ? setup(action[1] ?? "", request, who, auth) : bad("Not found", 404);
 }
 
 export default {
 	async fetch(request: Request, _env: unknown, ctx: ExecutionContext): Promise<Response> {
-		const who = await viewer(ctx);
-		if (!who) {
-			return new Response(`Sign-in required. ${app.signInHelp}`, {
-				status: 403,
-				headers: { "Content-Type": "text/plain; charset=utf-8", ...SECURITY_HEADERS },
-			});
+		try {
+			return await handle(request, ctx);
+		} catch (e) {
+			if (e instanceof TooBig) return bad(e.message, 413);
+			// Problems with a file or a form are the reader's to fix, so say what's wrong.
+			if (
+				e instanceof Refused ||
+				(e instanceof Error &&
+					e.constructor === Error &&
+					new URL(request.url).pathname.startsWith("/api/setup/"))
+			)
+				return bad(e.message);
+			console.error(e);
+			return bad("Something went wrong. Try again.", 500);
 		}
-
-		const url = new URL(request.url);
-		if (url.pathname.startsWith("/api/")) await ensureSchema();
-
-		if (url.pathname === "/" && request.method === "GET") {
-			return new Response(html, {
-				headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS },
-			});
-		}
-
-		if (url.pathname === "/api/data" && request.method === "GET") {
-			const { results: decisions } =
-				await env.DB.prepare("SELECT * FROM decisions").all<Decision>();
-			return json({
-				viewer: who,
-				canEdit: canEdit(who),
-				isSample,
-				...questionnaires,
-				races,
-				finance,
-				results,
-				ballot,
-				decisions,
-			});
-		}
-
-		const m = url.pathname.match(/^\/api\/decisions\/([a-z0-9-]{1,60})$/);
-		if (m && request.method === "PUT") {
-			if (!canEdit(who))
-				return json({ error: "You can view the Committee vote box but not edit it" }, 403);
-			if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
-				return json({ error: "Expected JSON" }, 415);
-			}
-			let body: unknown;
-			try {
-				body = await request.json();
-			} catch {
-				return json({ error: "Bad JSON" }, 400);
-			}
-			if (!body || typeof body !== "object") return json({ error: "Bad JSON" }, 400);
-			return saveDecision(m[1], body as Record<string, unknown>, who);
-		}
-
-		return json({ error: "Not found" }, 404);
 	},
 } satisfies ExportedHandler;

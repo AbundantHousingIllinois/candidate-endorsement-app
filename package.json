@@ -1,5 +1,5 @@
 {
-	"name": "endorsement-committee-app-template",
+	"name": "candidate-endorsement-app",
 	"private": true,
 	"license": "MIT",
 	"type": "module",
@@ -9,11 +9,11 @@
 		"deploy": "node scripts/check_page.mjs && cf deploy",
 		"check": "cf workers types && vp check",
 		"format": "vp fmt",
-		"test": "node scripts/check_page.mjs && node scripts/check_ballot_page.mjs && node scripts/check_import.mjs && vp test",
+		"test": "node scripts/check_page.mjs && node scripts/check_ballot_page.mjs && node scripts/check_setup_page.mjs && vp test",
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint",
 		"check:page": "node scripts/check_page.mjs",
 		"ballot": "node scripts/list_ballot_marks.mjs",
-		"import": "node scripts/import.mjs"
+		"sample": "node scripts/build_sample.mjs"
 	},
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "^2.0.0",

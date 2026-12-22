@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex, nofollow" />
+		<title>Sign in</title>
+		<style>
+			:root {
+				--primary: #1f4e5f;
+				--accent: #c8553d;
+			}
+			body {
+				margin: 0;
+				min-height: 100vh;
+				display: grid;
+				place-items: center;
+				font:
+					16px/1.5 system-ui,
+					sans-serif;
+				background: #f3f5f8;
+				color: #1e1e1e;
+			}
+			form {
+				background: #fff;
+				border-top: 5px solid var(--accent);
+				border-radius: 10px;
+				padding: 26px 28px;
+				width: min(400px, 92vw);
+				box-sizing: border-box;
+			}
+			h1 {
+				font-size: 21px;
+				margin: 0 0 6px;
+				color: var(--primary);
+			}
+			p {
+				margin: 0 0 14px;
+			}
+			label {
+				font-weight: 600;
+				display: block;
+				margin: 12px 0 4px;
+			}
+			label small {
+				font-weight: 400;
+				color: #555f6b;
+			}
+			input[type="text"],
+			input[type="password"],
+			button {
+				font: inherit;
+				width: 100%;
+				box-sizing: border-box;
+				border-radius: 8px;
+				padding: 10px;
+			}
+			input[type="text"],
+			input[type="password"] {
+				border: 1px solid #7c8894;
+			}
+			button {
+				margin-top: 16px;
+				border: 0;
+				background: var(--primary);
+				color: #fff;
+				font-weight: 700;
+				cursor: pointer;
+			}
+			.show {
+				display: flex;
+				gap: 8px;
+				align-items: center;
+				font-weight: 400;
+				cursor: pointer;
+			}
+			.show input {
+				width: 18px;
+				height: 18px;
+				margin: 0;
+			}
+			.msg {
+				color: #b42318;
+				font-weight: 600;
+				margin: 10px 0 0;
+			}
+		</style>
+	</head>
+	<body>
+		<form method="post" action="/login">
+			<h1 id="title"></h1>
+			<p>Enter the password you were sent. Capitals, spaces and hyphens don’t matter.</p>
+			<label for="p">Password</label>
+			<input
+				id="p"
+				name="password"
+				type="password"
+				required
+				autofocus
+				autocomplete="current-password"
+				autocapitalize="none"
+				spellcheck="false"
+			/>
+			<label class="show"><input type="checkbox" id="s" /> Show password</label>
+			<label for="n"
+				>Your name
+				<small>(for committee members, so others can see who saved a decision)</small></label
+			>
+			<input id="n" name="name" type="text" maxlength="60" autocomplete="name" />
+			<button>Sign in</button>
+			<p class="msg" id="m" role="alert"></p>
+		</form>
+		<script>
+			window.APP_CONFIG = "__APP_CONFIG__";
+		</script>
+		<script>
+			"use strict";
+			const C = window.APP_CONFIG,
+				$ = (s) => document.querySelector(s);
+			$("#title").textContent = document.title = C.title;
+			$("#m").textContent = C.message || "";
+			document.documentElement.style.setProperty("--primary", C.colors.primary);
+			document.documentElement.style.setProperty("--accent", C.colors.accent);
+			$("form").action = "/login" + location.hash; // keep the race someone was heading to
+			$("#s").onchange = (e) => ($("#p").type = e.target.checked ? "text" : "password");
+		</script>
+	</body>
+</html>

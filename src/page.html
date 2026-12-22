@@ -205,6 +205,7 @@
 				font-weight: 800;
 			}
 			.nav-btn {
+				text-decoration: none;
 				border: 1px solid var(--rule);
 				background: var(--card);
 				border-radius: 8px;
@@ -373,9 +374,6 @@
 			.ans.empty {
 				color: var(--muted);
 				font-style: italic;
-			}
-			.ans a {
-				word-break: break-all;
 			}
 
 			table.grid {
@@ -833,6 +831,137 @@
 				text-decoration-color: var(--rule);
 				text-underline-offset: 3px;
 			}
+			.signout {
+				text-decoration: none;
+				background: none;
+				border: 1px solid rgba(255, 255, 255, 0.6);
+				color: #fff;
+				border-radius: 999px;
+				padding: 4px 12px;
+				font: inherit;
+				font-size: 13px;
+				cursor: pointer;
+			}
+			.cand.with-face {
+				display: grid;
+				grid-template-columns: 56px 1fr;
+				column-gap: 12px;
+			}
+			.cand.with-face > :not(.face-box) {
+				grid-column: 2;
+			}
+			.face-box {
+				grid-row: 1 / span 4;
+				width: 56px;
+			}
+			.face {
+				display: grid;
+				place-items: center;
+				width: 56px;
+				height: 56px;
+				border-radius: 50%;
+				object-fit: cover;
+				background: var(--primary);
+				color: #fff;
+				font-weight: 700;
+			}
+			.face-box label,
+			.face-box button {
+				display: block;
+				width: 100%;
+				margin-top: 4px;
+				padding: 0;
+				border: 0;
+				background: none;
+				color: var(--primary);
+				font: inherit;
+				font-size: 11px;
+				text-align: center;
+				text-decoration: underline;
+				cursor: pointer;
+			}
+			.face-box input {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				opacity: 0;
+			}
+			.face-box label:focus-within {
+				outline: 2px solid var(--accent);
+			}
+			.iv-who {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+			}
+			.iv-who li + li {
+				margin-top: 6px;
+			}
+			.iv-x {
+				border: 0;
+				background: none;
+				color: var(--primary);
+				font-size: 12px;
+				text-decoration: underline;
+				cursor: pointer;
+			}
+			table.iv textarea {
+				width: 100%;
+				min-width: 180px;
+				min-height: 64px;
+				font: inherit;
+			}
+			table.iv .pre {
+				white-space: pre-wrap;
+			}
+			.tabs a[hidden],
+			.who:empty {
+				display: none;
+			}
+			.race-grid.wide {
+				grid-template-columns: minmax(0, 1fr);
+			}
+			.race-top {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+				gap: 18px;
+				margin-bottom: 18px;
+			}
+			.race-top .cands {
+				align-content: start;
+				align-items: start;
+			}
+			.race-top.plain {
+				display: block;
+			}
+			.map {
+				height: 300px;
+				border-radius: 10px;
+				border: 1px solid var(--rule);
+				background: #e9edf1;
+			}
+			.map-credit {
+				font-size: 12.5px;
+				color: var(--muted);
+				margin: 4px 0 0;
+			}
+			.intro {
+				max-width: 760px;
+				margin: 0 0 16px;
+				color: var(--ink-2);
+			}
+			.badge.endorse {
+				background: var(--yes);
+				color: #fff;
+			}
+			@media (max-width: 760px) {
+				.race-top {
+					display: block;
+				}
+				.map {
+					height: 260px;
+				}
+			}
 			.sample {
 				margin: 0;
 				padding: 8px 20px;
@@ -910,13 +1039,20 @@
 			<div class="top-in">
 				<h1 id="title"></h1>
 				<nav class="tabs">
-					<a href="#/race" id="tab-races"></a><a href="#/review" id="tab-review">Final review</a>
+					<a href="#/race" id="tab-races"></a
+					><a href="#/review" id="tab-review" hidden>Final review</a
+					><a href="#/interviews" id="tab-interviews" hidden>Interviews</a
+					><a href="/setup" id="tab-setup" hidden>Setup</a>
 				</nav>
 				<div class="who" id="who"></div>
+				<a class="signout" id="switch" href="/?view=public" hidden></a>
+				<form method="post" action="/logout" id="signout" hidden>
+					<button class="signout">Sign out</button>
+				</form>
 			</div>
 		</header>
 		<p class="sample" id="sample" hidden>
-			Made-up sample data. Import your own questionnaires to replace it (see the README).
+			Made-up sample data. <a href="/setup">Import your own questionnaires</a> to replace it.
 		</p>
 		<div class="shell">
 			<aside class="side" id="side"></aside>
@@ -927,11 +1063,13 @@
 		</script>
 		<script>
 			"use strict";
-			const CFG = window.APP_CONFIG; // the "app" part of config.json, filled in by the Worker
+			const CFG = window.APP_CONFIG; // the site's settings, filled in by the Worker
 			const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 			const S = {
 				data: null,
 				decisions: new Map(),
+				interviews: new Map(),
+				drafts: new Map(),
 				dirty: false,
 				collapsed: new Set(["money"]),
 				query: "",
@@ -942,11 +1080,27 @@
 					/[&<>"']/g,
 					(c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
 				);
-			const linkify = (t) =>
-				esc(t).replace(
-					/https?:\/\/[^\s<]+/g,
-					(u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`,
-				);
+			// Link web addresses, with or without https://, and show them without https:// and www.
+			const LINK =
+				/https?:\/\/[^\s<>"]+|(?<![@\w.\/-])(?:[a-z0-9-]+\.)+(?:com|org|net|gov|edu|us|info|co|io|vote|city|chicago|app|me)\b(?!@)(?:\/[^\s<>"]*)?/gi;
+			const linkify = (t) => {
+				let out = "",
+					last = 0;
+				for (const m of String(t ?? "").matchAll(LINK)) {
+					const u = m[0].replace(/[.,;:!?'’”]+$|\)+[.,;:]*$/, (x) =>
+						x.includes(")") && m[0].includes("(") ? ")" : "",
+					);
+					const show = u
+						.replace(/^https?:\/\//i, "")
+						.replace(/^www\./i, "")
+						.replace(/^([^/]+)\/$/, "$1");
+					out +=
+						esc(t.slice(last, m.index)) +
+						`<a href="${esc(/^https?:/i.test(u) ? u : "https://" + u)}" target="_blank" rel="noopener noreferrer">${esc(show)}</a>`;
+					last = m.index + u.length;
+				}
+				return out + esc(String(t ?? "").slice(last));
+			};
 			// Show an answer as paragraphs, turning list-like text into real lists:
 			// lines that start with -, •, * or "1." and a lead-in ending in ":" followed by
 			// two or more short one-line paragraphs. Text is escaped and linkified first.
@@ -1017,7 +1171,10 @@
 			// Estimated cash on hand: funds at the last report plus large contributions
 			// reported since. Spending since the report isn't known yet.
 			const cashEstimate = (cm) => (cm.report?.fundsAvailable || 0) + (cm.largeSince?.total || 0);
-			const SLATE_LABEL = { none: "No endorsement", one: "One candidate", two: "Two candidates" };
+			const CHOICE_LABEL = { none: "No endorsement", endorse: "Endorse" };
+			// The committee can switch to exactly what members and the public see, and back.
+			const PREVIEW = new URLSearchParams(location.search).get("view") === "public";
+			const inside = () => S.data.role === "editor" || S.data.role === "committee"; // sees votes and notes
 			const fmtTime = (iso) =>
 				iso
 					? new Date(iso).toLocaleString("en-US", {
@@ -1047,11 +1204,6 @@
 				return m
 					? `<a class="bm${m.status === "off" ? " off" : ""}" href="${esc(location.hash || "#/race/" + w.id)}" data-note="${ballotId(w, name)}" aria-label="${BALLOT[m.status].label}">${BALLOT[m.status].sign}</a>`
 					: "";
-			};
-			const candidateOption = (w, name) => {
-				const m = ballotMark(w, name),
-					n = esc(displayName(name, w));
-				return `<option value="${esc(name)}"${m ? ` aria-label="${n}, ${BALLOT[m.status].label}"` : ""}>${n}${m ? BALLOT[m.status].sign : ""}</option>`;
 			};
 			// items: [race, candidate name] pairs; anyone without a mark is skipped.
 			function ballotNote(items) {
@@ -1087,11 +1239,12 @@
 				try {
 					// redirect: "manual" so an expired Cloudflare Access session shows up as a redirect
 					// we can handle, instead of a blocked cross-site request that never finishes.
-					const r = await fetch("/api/data", {
+					const r = await fetch("/api/data" + (PREVIEW ? "?view=public" : ""), {
 						credentials: "same-origin",
 						redirect: "manual",
 						cache: "no-store",
 					});
+					if (r.status === 404) return fail((await r.json()).error);
 					if (r.type === "opaqueredirect" || r.status === 401 || r.status === 403) {
 						// Sign-in expired: a full page load sends the browser through the Access login.
 						if (!sessionStorage.getItem("reauth")) {
@@ -1104,8 +1257,14 @@
 					if (!r.ok) return fail(`Couldn’t load the questionnaires (${r.status}).`);
 					S.data = await r.json();
 					sessionStorage.removeItem("reauth");
-					for (const d of S.data.decisions) S.decisions.set(d.race, d);
-					$("#who").textContent = "Signed in as " + S.data.viewer;
+					for (const d of S.data.decisions ?? []) S.decisions.set(d.race, d);
+					for (const i of S.data.interviews ?? []) S.interviews.set(i.race, i);
+					$("#who").textContent = S.data.viewer ? "Signed in as " + S.data.viewer : "";
+					$("#tab-review").hidden = !inside();
+					$("#tab-interviews").hidden = !inside();
+					$("#tab-setup").hidden = !S.data.canEdit;
+					$("#signout").hidden =
+						S.data.role === "public" || S.data.preview || S.data.canSignOut === false;
 					$("#sample").hidden = !S.data.isSample;
 					route();
 				} catch (e) {
@@ -1116,16 +1275,18 @@
 
 			function raceList() {
 				const cur = currentRace();
-				const onReview = location.hash.startsWith("#/review");
+				const onReview = /^#\/(review|interviews)/.test(location.hash);
 				$("#side").innerHTML =
 					`<h2>${esc(cap(CFG.race.many))}</h2>` +
 					S.data.races
 						.map((w) => {
 							const got = w.candidates.filter((c) => c.responded).length;
 							const d = S.decisions.get(w.id);
-							const b = d?.slate
-								? `<span class="badge ${d.slate}">${d.slate === "none" ? "None" : d.slate === "one" ? "1" : "2"}</span>`
-								: `<span class="badge open">Open</span>`;
+							const b = !inside()
+								? ""
+								: d?.choice
+									? `<span class="badge ${d.choice}">${d.choice === "none" ? "None" : d.picks.length}</span>`
+									: `<span class="badge open">Open</span>`;
 							return `<a href="#/race/${w.id}" class="${!onReview && cur?.id === w.id ? "on" : ""}"><span class="w">${esc(w.name)}<span class="n">${got} of ${w.candidates.length} responded</span></span>${b}</a>`;
 						})
 						.join("");
@@ -1138,13 +1299,25 @@
 
 			function route() {
 				if (!S.data) return;
-				const review = location.hash.startsWith("#/review");
-				$("#tab-races").classList.toggle("on", !review);
+				const review = inside() && location.hash.startsWith("#/review");
+				const interviews = inside() && location.hash.startsWith("#/interviews");
+				$("#tab-races").classList.toggle("on", !review && !interviews);
+				$("#tab-interviews").classList.toggle("on", interviews);
 				$("#tab-review").classList.toggle("on", review);
 				$("#tab-races").href = "#/race/" + (S.lastRace || S.data.races[0].id);
 				S.dirty = false;
+				S.drafts.clear();
+				const other = inside()
+					? ["/?view=public", "Public view"]
+					: S.data.preview
+						? ["/", "Committee view"]
+						: ["/login", "Committee sign-in"];
+				$("#switch").href = other[0] + location.hash;
+				$("#switch").textContent = other[1];
+				$("#switch").hidden = false;
 				raceList();
 				if (review) renderReview();
+				else if (interviews) renderInterviews();
 				else renderRace(currentRace());
 				window.scrollTo(0, 0);
 			}
@@ -1163,9 +1336,12 @@
 
 				const cands = w.candidates
 					.map(
-						(c) => `<div class="cand ${c.responded ? "" : "miss"}">
+						(
+							c,
+							i,
+						) => `<div class="cand ${c.responded ? "" : "miss"}${inside() ? " with-face" : ""}">${inside() ? face(w, c, i) : ""}
 		<b>${c.incumbent ? `<span class="tag inc">${esc(CFG.incumbentTag)}</span>` : ""}${esc(c.name)}${ballotLink(w, c.name)}</b>
-		<small>${c.responded ? `${c.late ? '<span class="tag late">Late</span>' : ""}Submitted ${esc(c.submitted)}` : "No questionnaire"}</small>${cashLine(w, c)}</div>`,
+		<small>${c.responded ? `${c.late ? '<span class="tag late">Late</span>' : ""}${c.submitted ? `Submitted ${esc(c.submitted)}` : "Answered"}` : "No questionnaire"}</small>${cashLine(w, c)}</div>`,
 					)
 					.join("");
 
@@ -1222,18 +1398,20 @@
 		<button class="nav-btn" id="next" ${next ? "" : "disabled"}>${next ? esc(next.short) : ""} →</button>
 		<span class="hint"><kbd>←</kbd> <kbd>→</kbd> to move between ${esc(CFG.race.many)} · ${resp.length} of ${w.candidates.length} candidates responded</span>
 	</div>
-	<div class="race-grid">
+	${!inside() && CFG.intro ? `<p class="intro">${linkify(CFG.intro)}</p>` : ""}
+	<div class="race-grid${inside() ? "" : " wide"}">
 		<div>
-			<div class="cands">${cands}</div>
+			<div class="race-top${S.data.maps?.races.includes(w.id) ? "" : " plain"}"><div class="cands">${cands}</div>${S.data.maps?.races.includes(w.id) ? `<div><div class="map" id="map" role="img" aria-label="Map of ${esc(w.name)}"></div><p class="map-credit">${S.data.maps.credit ? `Boundary: ${esc(S.data.maps.credit)}. ` : ""}Streets: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p></div>` : ""}</div>
 			<div class="toolbar"><button class="nav-btn" id="collapse-all">Collapse all</button><button class="nav-btn" id="expand-all">Expand all</button><input type="search" id="find" class="find" placeholder="Search this ${esc(CFG.race.one)} (press /)" value="${esc(S.query)}" aria-label="Search this ${esc(CFG.race.one)}'s questions and answers"><span class="hint" id="find-count" aria-live="polite"></span></div>
 			<div id="qs">${resp.length ? qHtml : `<p class="hint">No questionnaires from this ${esc(CFG.race.one)}.</p>`}
 			${moneySection(w)}
 			${resultsSection(w)}</div>
 		</div>
-		${slatePanel(w)}
+		${inside() ? slatePanel(w) : ""}
 	</div>
 	${ballotNote(w.candidates.map((c) => [w, c.name]))}`;
 
+				if (S.data.canEdit) wirePhotos(w);
 				$("#prev").onclick = () => prev && go("#/race/" + prev.id);
 				$("#next").onclick = () => next && go("#/race/" + next.id);
 				$("#main")
@@ -1278,7 +1456,99 @@
 					}
 				};
 				applySearch();
-				wireSlate(w);
+				if (inside()) wireSlate(w);
+				if ($("#map")) drawMap(w);
+			}
+
+			// A street map with the race's boundary. The map library loads only when it's needed.
+			// Streets come from OpenFreeMap, which uses OpenStreetMap data and needs no account.
+			let mapLibrary, map;
+			function loadMapLibrary() {
+				const at = "https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl";
+				const add = (tag, props) =>
+					new Promise((ok, no) =>
+						document.head.append(
+							Object.assign(document.createElement(tag), {
+								crossOrigin: "anonymous",
+								onload: ok,
+								onerror: no,
+								...props,
+							}),
+						),
+					);
+				return (mapLibrary ??= Promise.all([
+					add("link", {
+						rel: "stylesheet",
+						href: at + ".css",
+						integrity: "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK",
+					}),
+					add("script", {
+						src: at + ".js",
+						integrity: "sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF",
+					}),
+				]));
+			}
+			// The full map credits start folded behind the "i" button.
+			const foldCredits = (m) => {
+				const el = m.getContainer().querySelector(".maplibregl-ctrl-attrib");
+				el?.classList.remove("maplibregl-compact-show");
+				el?.removeAttribute("open");
+			};
+			async function drawMap(w) {
+				const box = $("#map");
+				try {
+					const [shape] = await Promise.all([
+						fetch("/api/map/" + w.id).then((r) =>
+							r.ok ? r.json() : Promise.reject(new Error("No map")),
+						),
+						loadMapLibrary(),
+					]);
+					if (!box.isConnected) return; // moved to another race while this loaded
+					map?.remove();
+					const b = new maplibregl.LngLatBounds();
+					shape.coordinates.flat(shape.type === "MultiPolygon" ? 2 : 1).forEach((p) => b.extend(p));
+					map = new maplibregl.Map({
+						container: box,
+						style: "https://tiles.openfreemap.org/styles/positron",
+						bounds: b,
+						fitBoundsOptions: { padding: 24 },
+						cooperativeGestures: true,
+						attributionControl: { compact: true },
+					});
+					map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+					map.addControl(new maplibregl.FullscreenControl(), "top-right");
+					const m = map;
+					foldCredits(m);
+					m.on("load", () => {
+						foldCredits(m);
+						const names = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+						m.addSource("race", {
+							type: "geojson",
+							data: { type: "Feature", properties: {}, geometry: shape },
+						});
+						m.addLayer(
+							{
+								id: "race-fill",
+								type: "fill",
+								source: "race",
+								paint: { "fill-color": CFG.colors.accent, "fill-opacity": 0.15 },
+							},
+							names,
+						);
+						m.addLayer(
+							{
+								id: "race-line",
+								type: "line",
+								source: "race",
+								paint: { "line-color": CFG.colors.accent, "line-width": 2.5 },
+							},
+							names,
+						);
+					});
+				} catch (e) {
+					console.error(e);
+					box.outerHTML = '<p class="hint">The map didn’t load.</p>';
+				}
 			}
 
 			function raceFinance(w, c) {
@@ -1501,25 +1771,28 @@
 				window.scrollTo(0, y);
 			}
 
+			const limitFor = (w) => CFG.picksByRace?.[w.id] ?? CFG.maxPicks;
 			function slatePanel(w) {
 				const d = S.decisions.get(w.id) || {};
 				const eligible = w.candidates.filter((c) => c.eligible);
-				const opts = eligible.map((c) => candidateOption(w, c.name)).join("");
-				const radio = (v) => {
-					const off = v === "two" && eligible.length < 2;
-					return `<label class="opt"${off ? ' style="opacity:.45;cursor:default"' : ""}><input type="radio" name="slate" value="${v}" ${d.slate === v ? "checked" : ""} ${off ? "disabled" : ""}> ${SLATE_LABEL[v]}${off ? ' <span class="hint">(only one eligible)</span>' : ""}</label>`;
-				};
+				const limit = limitFor(w);
+				const max = Math.min(limit, eligible.length);
+				const picks = eligible
+					.map((c) => {
+						const m = ballotMark(w, c.name);
+						return `<label class="opt"><input type="checkbox" name="pick" value="${esc(c.name)}"${d.picks?.includes(c.name) ? " checked" : ""}> <span>${esc(displayName(c.name, w))}${m ? `<span aria-label="${BALLOT[m.status].label}">${BALLOT[m.status].sign}</span>` : ""}</span></label>`;
+					})
+					.join("");
+				const radio = (v) =>
+					`<label class="opt"><input type="radio" name="choice" value="${v}" ${d.choice === v ? "checked" : ""} ${v === "endorse" && !max ? "disabled" : ""}> ${CHOICE_LABEL[v]}</label>`;
 				const missing = w.candidates.filter((c) => !c.eligible).map((c) => displayName(c.name, w));
 				return `<aside class="slate" id="slate">
 		<h3>Committee vote</h3>
-		<p class="sub">Record the committee's decision for ${esc(w.name)}.${CFG.requireQuestionnaire ? ` Only candidates who submitted a questionnaire can be endorsed${missing.length ? `, so ${esc(missing.join(", "))} can't be chosen` : ""}.` : ""}</p>
-		<p class="editnote ${S.data.canEdit ? "can" : "cant"}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z"/></svg><span>${`Only ${esc(CFG.editorsAre)} can edit this box. ${S.data.canEdit ? "You’re one of them." : "You can view it, but not make changes."}`}</span></p>
+		<p class="sub">Record the committee's decision for ${esc(w.name)}. ${limit === 1 ? "You can endorse one candidate." : `You can endorse up to ${limit} candidates.`}${CFG.requireQuestionnaire ? ` Only candidates who submitted a questionnaire can be endorsed${missing.length ? `, so ${esc(missing.join(", "))} can't be chosen` : ""}.` : ""}</p>
+		<p class="editnote ${S.data.canEdit ? "can" : "cant"}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z"/></svg><span>${S.data.canEdit ? "Only editors can change this. You’re one of them." : "Only editors can change this. You can view it."}${S.data.canEdit ? ` <a href="/setup#rules">Change the rules</a>` : ""}</span></p>
 		<fieldset class="slate-f"${S.data.canEdit ? "" : " disabled"}>
-		<div class="opts">${radio("none")}${radio("one")}${radio("two")}</div>
-		<label class="f" for="pick1">First candidate on the slate</label>
-		<select id="pick1"><option value="">Choose…</option>${opts}</select>
-		<label class="f" for="pick2">Second candidate on the slate</label>
-		<select id="pick2"><option value="">Choose…</option>${opts}</select>
+		<div class="opts">${radio("none")}${radio("endorse")}</div>
+		<div id="picks"><p class="sub">${max === 1 ? "Choose one candidate." : `Choose up to ${max} candidates.`}</p><div class="opts">${picks}</div></div>
 		<label class="f" for="vote">Vote count (optional)</label>
 		<input type="text" id="vote" placeholder="For example, 6–1 with 1 abstaining" value="${esc(d.vote)}">
 		<label class="f" for="notes">Notes (optional)</label>
@@ -1532,29 +1805,30 @@
 
 			function wireSlate(w) {
 				const d = S.decisions.get(w.id) || {};
-				const p1 = $("#pick1"),
-					p2 = $("#pick2"),
+				const limit = limitFor(w),
 					save = $("#save"),
-					stamp = $("#stamp");
-				p1.value = d.pick1 || "";
-				p2.value = d.pick2 || "";
-				const slate = () => $('input[name="slate"]:checked')?.value || null;
+					stamp = $("#stamp"),
+					boxes = [...document.querySelectorAll('input[name="pick"]')];
+				const choice = () => $('input[name="choice"]:checked')?.value || null;
+				const picked = () =>
+					choice() === "endorse" ? boxes.filter((b) => b.checked).map((b) => b.value) : [];
 				const sync = () => {
-					const s = slate();
-					p1.disabled = !s || s === "none";
-					p2.disabled = s !== "two";
-					if (p1.disabled) p1.value = "";
-					if (p2.disabled) p2.value = "";
-					[...p2.options].forEach((o) => (o.disabled = !!o.value && o.value === p1.value));
-					[...p1.options].forEach((o) => (o.disabled = !!o.value && o.value === p2.value));
+					$("#picks").hidden = choice() !== "endorse";
+					const full = picked().length >= limit;
+					// With one seat, choosing someone else is easier if the rest stay selectable.
+					boxes.forEach((b) => (b.disabled = limit > 1 && full && !b.checked));
 				};
-				const valid = () => {
-					const s = slate();
-					if (!s) return "Choose no endorsement, one candidate or two candidates.";
-					if (s !== "none" && !p1.value) return "Choose the first candidate.";
-					if (s === "two" && !p2.value) return "Choose the second candidate.";
-					return "";
-				};
+				const valid = () =>
+					!choice()
+						? "Choose no endorsement or endorse."
+						: choice() === "endorse" && !picked().length
+							? "Choose a candidate."
+							: "";
+				boxes.forEach((b) =>
+					b.addEventListener("input", () => {
+						if (limit === 1 && b.checked) boxes.forEach((x) => x !== b && (x.checked = false));
+					}),
+				);
 				const mark = () => {
 					sync();
 					S.dirty = true;
@@ -1577,9 +1851,8 @@
 							credentials: "same-origin",
 							headers: { "Content-Type": "application/json" },
 							body: JSON.stringify({
-								slate: slate(),
-								pick1: p1.value,
-								pick2: p2.value,
+								choice: choice(),
+								picks: picked(),
 								vote: $("#vote").value,
 								notes: $("#notes").value,
 							}),
@@ -1598,32 +1871,215 @@
 				};
 			}
 
+			const hasPhoto = (w, name) => S.data.photos?.includes(w.id + ":" + name);
+			const initials = (name) => {
+				const parts = name
+					.replace(/["“”][^"“”]*["“”]/g, "")
+					.split(/\s+/)
+					.filter((x) => /^\p{L}/u.test(x) && !/^(Jr|Sr|I+)\.?$/.test(x));
+				return (parts[0]?.[0] || "") + (parts.length > 1 ? parts.at(-1)[0] : "");
+			};
+			function face(w, c, i) {
+				const has = hasPhoto(w, c.name);
+				const picture = has
+					? `<img class="face" src="/api/photo/${w.id}?name=${esc(encodeURIComponent(c.name))}" alt="" width="56" height="56">`
+					: `<span class="face" aria-hidden="true">${esc(initials(c.name))}</span>`;
+				const controls =
+					!S.data.canEdit || S.data.isSample
+						? ""
+						: has
+							? `<button type="button" data-unphoto="${i}" aria-label="Remove the photo of ${esc(c.name)}">Remove</button>`
+							: `<label>Add photo<input type="file" accept="image/*" data-photo="${i}" aria-label="Add a photo of ${esc(c.name)}"></label>`;
+				return `<div class="face-box">${picture}${controls}</div>`;
+			}
+			// Shrinks a picture to a small square. Faces are usually near the top, so tall ones keep it.
+			async function squareJpeg(file) {
+				const img = await createImageBitmap(file).catch(() => {
+					throw new Error("That file isn’t a picture this browser can read. Try a JPEG or PNG.");
+				});
+				const side = Math.min(img.width, img.height);
+				const canvas = document.createElement("canvas");
+				canvas.width = canvas.height = 224;
+				const g = canvas.getContext("2d");
+				g.fillStyle = "#fff";
+				g.fillRect(0, 0, 224, 224);
+				g.drawImage(
+					img,
+					(img.width - side) / 2,
+					(img.height - side) / 5,
+					side,
+					side,
+					0,
+					0,
+					224,
+					224,
+				);
+				return canvas.toDataURL("image/jpeg", 0.85);
+			}
+			async function send(path, body) {
+				const r = await fetch("/api/" + path, {
+					method: "PUT",
+					credentials: "same-origin",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(body),
+				});
+				const d = await r.json().catch(() => ({}));
+				if (!r.ok) throw new Error(d.error || "Error " + r.status);
+				return d;
+			}
+			function wirePhotos(w) {
+				const save = async (i, image) => {
+					if (S.dirty) return window.alert("Save or undo your changes to the decision first.");
+					try {
+						const name = w.candidates[i].name;
+						const body = { race: w.id, name, image: image && (await squareJpeg(image)) };
+						S.data.photos = (await send("photo", body)).photos;
+						renderKeepScroll(w);
+					} catch (e) {
+						window.alert(e.message);
+					}
+				};
+				document.querySelectorAll("[data-photo]").forEach((el) => {
+					el.onchange = () => el.files[0] && save(Number(el.dataset.photo), el.files[0]);
+				});
+				document.querySelectorAll("[data-unphoto]").forEach((el) => {
+					el.onclick = () => save(Number(el.dataset.unphoto), null);
+				});
+			}
+
+			function renderInterviews() {
+				const main = $("#main"),
+					edit = S.data.canEdit,
+					one = CFG.race.one;
+				const list = S.data.races.filter((w) => S.interviews.get(w.id)?.candidates.length);
+				const people = list.reduce((n, w) => n + S.interviews.get(w.id).candidates.length, 0);
+				const staffed = () =>
+					`${list.filter((w) => S.interviews.get(w.id).participants).length} of ${list.length}`;
+				const stampOf = (i) =>
+					i.updated_at ? `Saved by ${i.updated_by}, ${fmtTime(i.updated_at)}` : "";
+				const rows = list
+					.map((w) => {
+						const i = S.interviews.get(w.id),
+							d = S.decisions.get(w.id),
+							draft = S.drafts.get(w.id);
+						const names = i.candidates
+							.map(
+								(n) =>
+									`<li><b>${esc(displayName(n, w))}${ballotLink(w, n)}</b>${edit ? ` <button type="button" class="iv-x" data-race="${w.id}" data-name="${esc(n)}" aria-label="Remove ${esc(n)} from the interview list">Remove</button>` : ""}</li>`,
+							)
+							.join("");
+						const box = edit
+							? `<textarea data-race="${w.id}" aria-label="Who’s taking part in the ${esc(w.name)} interviews" placeholder="Names, one per line">${esc(draft ?? i.participants)}</textarea><button type="button" class="nav-btn iv-save" data-race="${w.id}" ${draft === undefined ? "disabled" : ""}>Save names</button> <span class="stamp${draft === undefined ? "" : " dirty"}" data-stamp="${w.id}" role="status">${draft === undefined ? esc(stampOf(i)) : "Unsaved changes"}</span>`
+							: `<div class="pre">${i.participants ? esc(i.participants) : "Nobody yet"}</div>`;
+						return `<tr><td class="race"><a href="#/race/${w.id}">${esc(w.short)}</a></td><td><ul class="iv-who">${names}</ul></td>
+							<td>${d?.choice ? `<span class="badge ${d.choice}">${CHOICE_LABEL[d.choice]}</span>` : '<span class="badge open">Not decided</span>'}${d?.notes ? `<div class="pre">${esc(d.notes)}</div>` : ""}</td><td>${box}</td></tr>`;
+					})
+					.join("");
+				const add = S.data.races
+					.map((w) => {
+						const on = S.interviews.get(w.id)?.candidates || [];
+						const options = w.candidates
+							.map((c, n) =>
+								on.includes(c.name)
+									? ""
+									: `<option value="${w.id}|${n}">${esc(w.short)}: ${esc(displayName(c.name, w))}</option>`,
+							)
+							.join("");
+						return options && `<optgroup label="${esc(w.name)}">${options}</optgroup>`;
+					})
+					.join("");
+				main.innerHTML = `<div class="review">
+		<h2>Interviews</h2>
+		<p class="hint">Who you’re interviewing in each ${esc(one)}, and who from your group is taking part. ${edit ? `Type names in the last column, then save each ${esc(one)}.` : "Only editors can change this page."}</p>
+		<div class="stats"><div class="stat"><b>${people}</b><span>candidates to interview</span></div><div class="stat"><b id="iv-staffed">${staffed()}</b><span>${esc(CFG.race.many)} with interviewers</span></div></div>
+		<div class="toolbar">${edit ? `<label>Add to the list <select id="iv-add"><option value="">Choose a candidate…</option>${add}</select></label>` : ""}<button class="nav-btn" onclick="window.print()">Print</button><span class="stamp" id="iv-msg" role="status"></span></div>
+		${list.length ? `<div style="overflow-x:auto"><table class="rev iv"><thead><tr><th>${esc(cap(one))}</th><th>Interview</th><th>Decision and notes</th><th>Who’s taking part</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">Nobody is on the interview list yet.</p>'}
+		${ballotNote(list.flatMap((w) => S.interviews.get(w.id).candidates.map((n) => [w, n])))}
+	</div>`;
+				if (!edit) return;
+
+				const put = async (race, change) => {
+					const saved = await send("interviews/" + race, change);
+					S.interviews.set(race, saved);
+					return saved;
+				};
+				const setPeople = async (race, candidates) => {
+					try {
+						await put(race, { candidates });
+						const y = window.scrollY;
+						renderInterviews();
+						window.scrollTo(0, y);
+					} catch (e) {
+						$("#iv-msg").className = "stamp err";
+						$("#iv-msg").textContent = "Didn’t save: " + e.message;
+						$("#iv-add").value = "";
+					}
+				};
+				$("#iv-add").onchange = (e) => {
+					const [race, n] = e.target.value.split("|");
+					if (!race) return;
+					const name = S.data.races.find((w) => w.id === race).candidates[Number(n)].name;
+					setPeople(race, [...(S.interviews.get(race)?.candidates || []), name]);
+				};
+				main.querySelectorAll(".iv-x").forEach((b) => {
+					b.onclick = () =>
+						setPeople(
+							b.dataset.race,
+							S.interviews.get(b.dataset.race).candidates.filter((n) => n !== b.dataset.name),
+						);
+				});
+				main.querySelectorAll(".iv textarea").forEach((t) => {
+					const race = t.dataset.race,
+						button = main.querySelector(`.iv-save[data-race="${race}"]`),
+						stamp = main.querySelector(`[data-stamp="${race}"]`);
+					t.addEventListener("input", () => {
+						S.drafts.set(race, t.value);
+						S.dirty = true;
+						button.disabled = false;
+						stamp.className = "stamp dirty";
+						stamp.textContent = "Unsaved changes";
+					});
+					button.onclick = async () => {
+						const sent = t.value;
+						button.disabled = true;
+						stamp.className = "stamp";
+						stamp.textContent = "Saving…";
+						try {
+							const saved = await put(race, { participants: sent });
+							$("#iv-staffed").textContent = staffed();
+							if (S.drafts.get(race) !== sent) return; // typed more while it was saving
+							S.drafts.delete(race);
+							S.dirty = S.drafts.size > 0;
+							stamp.textContent = stampOf(saved);
+						} catch (e) {
+							stamp.className = "stamp err";
+							stamp.textContent = "Didn’t save: " + e.message;
+							button.disabled = false;
+						}
+					};
+				});
+			}
+
 			function renderReview() {
 				const ws = S.data.races;
-				const ds = ws.map((w) => S.decisions.get(w.id)).filter((d) => d?.slate);
-				const endorsed = ds.reduce(
-					(n, d) => n + (d.slate === "one" ? 1 : d.slate === "two" ? 2 : 0),
-					0,
-				);
+				const ds = ws.map((w) => S.decisions.get(w.id)).filter((d) => d?.choice);
+				const endorsed = ds.reduce((n, d) => n + d.picks.length, 0);
 				const onlyOpen = S.onlyOpen;
-				const shown = ws.filter((w) => !onlyOpen || !S.decisions.get(w.id)?.slate);
-				const slateOf = (w) => {
-					const d = S.decisions.get(w.id);
-					return !d?.slate || d.slate === "none" ? [] : [d.pick1, d.pick2].filter(Boolean);
-				};
+				const shown = ws.filter((w) => !onlyOpen || !S.decisions.get(w.id)?.choice);
+				const slateOf = (w) => S.decisions.get(w.id)?.picks ?? [];
 				const rows = shown
 					.map((w) => {
 						const d = S.decisions.get(w.id);
 						const picks =
-							d?.slate === "none"
+							d?.choice === "none"
 								? "—"
 								: slateOf(w)
 										.map((p) => `<b>${esc(displayName(p, w))}${ballotLink(w, p)}</b>`)
 										.join("<br>");
-						return `<tr class="${d?.slate ? "" : "undecided"}">
+						return `<tr class="${d?.choice ? "" : "undecided"}">
 			<td class="race"><a href="#/race/${w.id}">${esc(w.short)}</a></td>
-			<td>${d?.slate ? `<span class="badge ${d.slate}">${SLATE_LABEL[d.slate]}</span>` : '<span class="badge open">Not decided</span>'}</td>
-			<td class="picks">${d?.slate ? picks : ""}</td>
+			<td>${d?.choice ? `<span class="badge ${d.choice}">${CHOICE_LABEL[d.choice]}</span>` : '<span class="badge open">Not decided</span>'}</td>
+			<td class="picks">${d?.choice ? picks : ""}</td>
 			<td>${esc(d?.vote)}</td>
 			<td style="white-space:pre-wrap">${esc(d?.notes)}</td>
 			<td class="meta">${d?.updated_at ? esc(d.updated_by) + "<br>" + esc(fmtTime(d.updated_at)) : ""}</td></tr>`;
@@ -1635,10 +2091,9 @@
 		<div class="stats">
 			<div class="stat"><b>${ds.length} of ${ws.length}</b><span>${esc(CFG.race.many)} decided</span></div>
 			<div class="stat"><b>${endorsed}</b><span>candidates on the slate</span></div>
-			<div class="stat"><b>${ds.filter((d) => d.slate === "two").length}</b><span>${esc(CFG.race.many)} with two candidates</span></div>
-			<div class="stat"><b>${ds.filter((d) => d.slate === "none").length}</b><span>${esc(CFG.race.many)} with no endorsement</span></div>
+						<div class="stat"><b>${ds.filter((d) => d.choice === "none").length}</b><span>${esc(CFG.race.many)} with no endorsement</span></div>
 		</div>
-		<div class="toolbar"><label><input type="checkbox" id="only-open" ${onlyOpen ? "checked" : ""}> Show only ${esc(CFG.race.many)} not decided yet</label><button class="nav-btn" onclick="window.print()">Print</button></div>
+		<div class="toolbar"><label><input type="checkbox" id="only-open" ${onlyOpen ? "checked" : ""}> Show only ${esc(CFG.race.many)} not decided yet</label><button class="nav-btn" onclick="window.print()">Print</button>${S.data.canEdit ? `<a class="nav-btn" href="/api/setup/decisions" download>Download spreadsheet</a><a class="nav-btn" href="/api/setup/backup" download title="Settings, answers, maps, decisions and every past version">Download full backup</a>` : ""}</div>
 		<table class="rev"><thead><tr><th>${esc(cap(CFG.race.one))}</th><th>Decision</th><th>Slate</th><th>Vote</th><th>Notes</th><th>Last saved</th></tr></thead><tbody>${rows}</tbody></table>
 		${ballotNote(shown.flatMap((w) => slateOf(w).map((p) => [w, p])))}
 	</div>`;
@@ -1654,7 +2109,7 @@
 				location.hash = hash;
 			}
 			function confirmLeave() {
-				return window.confirm("You have unsaved changes to this decision. Leave without saving?");
+				return window.confirm("You have unsaved changes. Leave without saving?");
 			}
 
 			let lastHash = location.hash;
@@ -1673,7 +2128,7 @@
 				}
 			});
 			document.addEventListener("keydown", (e) => {
-				if (!S.data || location.hash.startsWith("#/review")) return;
+				if (!S.data || /^#\/(review|interviews)/.test(location.hash)) return;
 				if (e.target.closest("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey)
 					return;
 				if (e.key === "/" && $("#find")) {

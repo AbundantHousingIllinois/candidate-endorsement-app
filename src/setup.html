@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex, nofollow" />
+		<title>Setup</title>
+		<style>
+			:root {
+				--primary: #1f4e5f;
+				--accent: #c8553d;
+				--rule: #d5dbe2;
+				--muted: #555f6b;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				font:
+					16px/1.5 system-ui,
+					sans-serif;
+				background: #f3f5f8;
+				color: #1e1e1e;
+			}
+			header {
+				background: var(--primary);
+				color: #fff;
+				border-top: 5px solid var(--accent);
+				padding: 12px 20px;
+				display: flex;
+				gap: 20px;
+				align-items: baseline;
+				flex-wrap: wrap;
+			}
+			header h1 {
+				font-size: 18px;
+				margin: 0;
+			}
+			header a {
+				color: #fff;
+			}
+			main {
+				max-width: 860px;
+				margin: 0 auto;
+				padding: 20px 16px 80px;
+			}
+			section {
+				background: #fff;
+				border: 1px solid var(--rule);
+				border-radius: 12px;
+				padding: 18px 22px;
+				margin: 0 0 16px;
+			}
+			h2 {
+				font-size: 20px;
+				margin: 0 0 4px;
+				color: var(--primary);
+				display: flex;
+				gap: 10px;
+				align-items: center;
+			}
+			h2 i {
+				font: 700 14px/26px system-ui;
+				width: 26px;
+				height: 26px;
+				border-radius: 50%;
+				background: var(--primary);
+				color: #fff;
+				text-align: center;
+				flex: none;
+			}
+			h2.later {
+				margin: 28px 0 10px;
+			}
+			h2 em {
+				font: 600 13px system-ui;
+				margin-left: auto;
+				color: var(--muted);
+			}
+			h2 em.ok {
+				color: #1b6e3c;
+			}
+			h3 {
+				font-size: 16px;
+				margin: 20px 0 4px;
+			}
+			p {
+				margin: 0 0 10px;
+			}
+			.hint {
+				color: var(--muted);
+				font-size: 14px;
+			}
+			label {
+				font-weight: 600;
+				display: block;
+				margin: 12px 0 4px;
+			}
+			label small {
+				font-weight: 400;
+				color: var(--muted);
+			}
+			label.check {
+				display: flex;
+				gap: 9px;
+				align-items: center;
+				font-weight: 400;
+				margin: 8px 0;
+			}
+			label.check input {
+				width: 18px;
+				height: 18px;
+				margin: 0;
+				flex: none;
+			}
+			input[type="text"],
+			input[type="number"],
+			input[type="datetime-local"],
+			select,
+			textarea {
+				font: inherit;
+				width: 100%;
+				border: 1px solid #8b96a2;
+				border-radius: 8px;
+				padding: 8px 10px;
+				background: #fff;
+				color: inherit;
+			}
+			textarea {
+				min-height: 200px;
+				font:
+					14px/1.5 ui-monospace,
+					Menlo,
+					monospace;
+				white-space: pre;
+			}
+			button {
+				font: 700 15px system-ui;
+				border: 0;
+				border-radius: 8px;
+				padding: 10px 18px;
+				background: var(--primary);
+				color: #fff;
+				cursor: pointer;
+			}
+			button.alt {
+				background: #fff;
+				color: var(--primary);
+				border: 1px solid var(--primary);
+			}
+			button.bad {
+				background: #b42318;
+			}
+			button:disabled {
+				opacity: 0.5;
+				cursor: default;
+			}
+			.row {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 0 16px;
+			}
+			#g-map {
+				height: 340px;
+				margin: 10px 0;
+				border-radius: 8px;
+				overflow: hidden;
+			}
+			#g-map[hidden] {
+				display: none;
+			}
+			.limit {
+				display: flex;
+				gap: 8px;
+				align-items: center;
+				margin-top: 8px;
+			}
+			.limit select {
+				flex: 1;
+			}
+			.limit input[type="number"] {
+				width: 80px;
+			}
+			.color {
+				display: flex;
+				gap: 8px;
+			}
+			.color input[type="color"] {
+				flex: 0 0 48px;
+				height: 42px;
+				padding: 2px;
+			}
+			.btns {
+				display: flex;
+				gap: 10px;
+				margin-top: 14px;
+				flex-wrap: wrap;
+				align-items: center;
+			}
+			.msg {
+				font-weight: 600;
+				margin: 10px 0 0;
+			}
+			.msg.err {
+				color: #b42318;
+			}
+			.msg.ok {
+				color: #1b6e3c;
+			}
+			.box {
+				border: 1px solid var(--rule);
+				border-radius: 8px;
+				padding: 10px 14px;
+				margin: 10px 0;
+			}
+			.warn {
+				background: #fff6e0;
+				border-color: #e2b84d;
+			}
+			table {
+				border-collapse: collapse;
+				width: 100%;
+				margin: 8px 0;
+			}
+			td,
+			th {
+				text-align: left;
+				padding: 7px 8px;
+				border-bottom: 1px solid var(--rule);
+				vertical-align: top;
+			}
+			.cols {
+				max-height: 260px;
+				overflow: auto;
+				border: 1px solid var(--rule);
+				border-radius: 8px;
+				padding: 4px 12px;
+			}
+			.pw {
+				font:
+					700 20px ui-monospace,
+					Menlo,
+					monospace;
+				background: #eef3f6;
+				border-radius: 8px;
+				padding: 10px 14px;
+				display: inline-block;
+				user-select: all;
+				overflow-wrap: anywhere;
+			}
+			ul {
+				margin: 4px 0 10px;
+				padding-left: 20px;
+			}
+			@media (max-width: 640px) {
+				.row {
+					grid-template-columns: 1fr;
+				}
+				td,
+				th {
+					padding: 6px 4px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1 id="title">Setup</h1>
+			<a href="/" id="back">Back to the site</a>
+		</header>
+		<main id="main">Loading…</main>
+		<script>
+			window.APP_CONFIG = "__APP_CONFIG__";
+		</script>
+		<script>
+			"use strict";
+			const C = window.APP_CONFIG;
+			const $ = (s, el = document) => el.querySelector(s);
+			const esc = (v) =>
+				String(v ?? "").replace(
+					/[&<>"']/g,
+					(c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+				);
+			const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+			document.documentElement.style.setProperty("--primary", C.colors.primary);
+			document.documentElement.style.setProperty("--accent", C.colors.accent);
+
+			async function api(path, body) {
+				const r = await fetch(
+					"/api/" + path,
+					body === undefined
+						? {}
+						: {
+								method: "POST",
+								headers: { "Content-Type": "application/json" },
+								body: JSON.stringify(body),
+							},
+				);
+				const d = await r.json().catch(() => ({}));
+				if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
+				return d;
+			}
+			const say = (el, text, ok) => {
+				el.className = "msg " + (ok ? "ok" : "err");
+				el.textContent = text;
+			};
+			// Runs a button's work, and shows any problem next to it.
+			const press = (btn, msg, work) =>
+				btn.addEventListener("click", async () => {
+					btn.disabled = true;
+					msg.textContent = "";
+					try {
+						await work();
+					} catch (e) {
+						say(msg, e.message);
+					} finally {
+						btn.disabled = false;
+					}
+				});
+			const showPassword = (p) =>
+				`<p>Copy this password now. For safety, it’s shown only once.</p><p><span class="pw">${esc(p)}</span></p><div class="btns"><button type="button" class="alt" data-copy="${esc(p)}">Copy password</button></div>`;
+			document.addEventListener("click", async (e) => {
+				const b = e.target.closest("[data-copy]");
+				if (!b) return;
+				try {
+					await navigator.clipboard.writeText(b.dataset.copy);
+					b.textContent = "Copied";
+				} catch {
+					b.textContent = "Select the password and copy it";
+				}
+			});
+
+			// ---------- First visit ----------
+			function claim() {
+				$("#back").hidden = true;
+				$("#title").textContent = document.title = "Set up your endorsement site";
+				$("#main").innerHTML = `<section><h2>Welcome</h2>
+					<p>You’re the first person here, so you’ll be this site’s first editor. Editors add the questionnaires and record the committee’s decisions.</p>
+					<label for="n">Your name</label><input type="text" id="n" maxlength="60" autocomplete="name">
+					<div class="btns"><button id="go">Create my editor password</button></div><p class="msg" id="m" role="alert"></p></section>`;
+				press($("#go"), $("#m"), async () => {
+					const { password } = await api("claim", { name: $("#n").value });
+					$("#main").innerHTML = `<section><h2>Your editor password</h2>${showPassword(password)}
+						<p style="margin-top:14px">Keep it in a password manager, and share it only with people who should be able to change decisions. If every editor loses it, someone has to reset the site’s database.</p>
+						<div class="btns"><button id="next">I saved it. Continue</button></div></section>`;
+					$("#next").onclick = () => (location.href = "/setup");
+				});
+			}
+
+			// ---------- The steps ----------
+			let D,
+				F = null; // D: what's saved. F: the CSV being imported.
+			async function load() {
+				D = await api("setup");
+				$("#title").textContent = document.title = "Setup: " + D.settings.title;
+				$("#main").innerHTML = `
+					<p>Two steps, and your site is ready. You can come back and change anything later.</p>
+					<section id="s1"></section><section id="s2"></section>
+					<h2 class="later">Whenever you like</h2>
+					<section id="rules"></section><section id="s3"></section><section id="s4"></section><section id="s5"></section>`;
+				basics();
+				answers();
+				rules();
+				maps();
+				people();
+				upkeep();
+				if (location.hash === "#rules") $("#rules").scrollIntoView();
+			}
+
+			function rules() {
+				const s = D.settings,
+					{ one, many } = s.race,
+					own = Object.entries(s.picksByRace ?? {}).filter(([id]) =>
+						D.races.some((r) => r.id === id),
+					);
+				$("#rules").innerHTML =
+					`${extra("Endorsement rules", `Up to ${s.maxPicks} in each ${esc(one)}${own.length ? ", with exceptions" : ""}`)}
+					<label for="e-max">Most candidates you can endorse in one ${esc(one)}</label><input type="number" id="e-max" min="1" max="20" value="${s.maxPicks}">
+					<h3>Different limits for some ${esc(many)}</h3>
+					${D.races.length ? `<p>For example, 3 for an at-large council election with three seats.</p><div id="e-own"></div><div class="btns"><button class="alt" id="e-add" type="button">Add a different limit</button></div>` : `<p>You can set these after you add your candidates’ answers.</p>`}
+					<label class="check" style="margin-top:14px"><input type="checkbox" id="e-req" ${s.requireQuestionnaire ? "checked" : ""}> Only candidates who answered the questionnaire can be endorsed</label>
+					<div class="btns"><button id="e-save">Save rules</button></div><p class="msg" id="e-msg" role="status"></p><div id="e-broken"></div>`;
+				const add = (id = "", n = s.maxPicks) => {
+					const row = document.createElement("div");
+					row.className = "limit";
+					row.innerHTML = `<select aria-label="Which ${esc(one)}"><option value="">Choose a ${esc(one)}</option>${D.races.map((r) => `<option value="${esc(r.id)}"${r.id === id ? " selected" : ""}>${esc(r.name)}</option>`).join("")}</select><input type="number" min="1" max="20" value="${n}" aria-label="Most candidates to endorse"><button class="alt" type="button">Remove</button>`;
+					row.querySelector("button").onclick = () => row.remove();
+					$("#e-own").append(row);
+					return row;
+				};
+				own.forEach(([id, n]) => add(id, n));
+				if ($("#e-add")) $("#e-add").onclick = () => add().querySelector("select").focus();
+				press($("#e-save"), $("#e-msg"), async () => {
+					const limit = (el) => {
+						const n = Number(el.value);
+						if (Number.isInteger(n) && n >= 1 && n <= 20) return n;
+						el.focus();
+						throw new Error("Limits need to be whole numbers from 1 to 20.");
+					};
+					const picksByRace = {};
+					for (const row of document.querySelectorAll("#rules .limit")) {
+						const id = row.querySelector("select").value;
+						if (!id) throw new Error(`Choose a ${one} for each limit, or remove it.`);
+						if (id in picksByRace) throw new Error(`Each ${one} can have only one limit.`);
+						picksByRace[id] = limit(row.querySelector("input"));
+					}
+					const r = await api("setup/settings", {
+						maxPicks: limit($("#e-max")),
+						picksByRace,
+						requireQuestionnaire: $("#e-req").checked,
+					});
+					D.settings = r.settings;
+					rules();
+					say($("#e-msg"), "Saved.", true);
+					if (r.broken.length)
+						$("#e-broken").innerHTML =
+							`<div class="box warn"><b>These saved decisions don’t follow the new rules:</b> ${esc(r.broken.join(", "))}. They stay as they are until you change them.</div>`;
+				});
+			}
+			const head = (n, title, done) =>
+				`<h2><i>${n}</i>${title}<em class="${done ? "ok" : ""}">${done || "Not done yet"}</em></h2>`;
+			// The parts nobody has to do have no number, and never say "Not done yet".
+			const extra = (title, now = "") => `<h2>${title}<em>${now}</em></h2>`;
+
+			// "#1F4E5F", "1f4e5f" and "#abc" are all fine. Anything else gives null.
+			const hex = (v) => {
+				const m = v.trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+				return m && "#" + (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]).toUpperCase();
+			};
+			const color = (id, name, value) =>
+				`<div><label for="${id}">${name} <small>(hex code)</small></label><div class="color"><input type="color" id="${id}-pick" value="${esc(value)}" aria-label="Pick the ${name.toLowerCase()}"><input type="text" id="${id}" value="${esc(value.toUpperCase())}" maxlength="9" spellcheck="false" autocapitalize="characters" autocomplete="off"></div></div>`;
+			function wireColor(id) {
+				const box = $("#" + id),
+					pick = $(`#${id}-pick`);
+				pick.oninput = () => {
+					box.value = pick.value.toUpperCase();
+				};
+				box.oninput = () => {
+					const c = hex(box.value);
+					if (c) pick.value = c;
+				};
+				box.onchange = () => {
+					box.value = hex(box.value) ?? box.value;
+				};
+			}
+			const readColor = (id, name) => {
+				const c = hex($("#" + id).value);
+				if (c) return c;
+				$("#" + id).focus();
+				throw new Error(`${name} needs a hex code with 6 letters or numbers, such as #1F4E5F.`);
+			};
+
+			function basics() {
+				const s = D.settings,
+					el = $("#s1");
+				el.innerHTML = `${head(1, "Name your site", s.title !== "Endorsement committee" ? "Done" : "")}
+					<div class="row">
+					<div><label for="b-title">Site name</label><input type="text" id="b-title" value="${esc(s.title)}"></div>
+					<div><label for="b-sub">Subtitle</label><input type="text" id="b-sub" value="${esc(s.subtitle)}"></div>
+					<div><label for="b-one">What you call one race <small>(district, ward, seat)</small></label><input type="text" id="b-one" value="${esc(s.race.one)}"></div>
+					<div><label for="b-many">More than one <small>(districts, wards, seats)</small></label><input type="text" id="b-many" value="${esc(s.race.many)}"></div>
+					<div><label for="b-pre">Title before an incumbent’s name <small>(optional, such as Ald. or Rep.)</small></label><input type="text" id="b-pre" value="${esc(s.incumbentPrefix.trim())}"></div>
+					<div><label for="b-year">Election year</label><input type="text" id="b-year" value="${esc(s.electionYear)}"></div>
+					<div class="row">${color("b-c1", "Main color", s.colors.primary)}${color("b-c2", "Accent color", s.colors.accent)}</div>
+					</div>
+					<label for="b-intro">Introduction for members and the public <small>(optional)</small></label><input type="text" id="b-intro" value="${esc(s.intro)}" placeholder="We asked every candidate about housing. These are their answers.">
+					<div class="btns"><button id="b-save">Save</button></div><p class="msg" id="b-msg" role="status"></p>`;
+				wireColor("b-c1");
+				wireColor("b-c2");
+				press($("#b-save"), $("#b-msg"), async () => {
+					({ settings: D.settings } = await api("setup/settings", {
+						title: $("#b-title").value,
+						subtitle: $("#b-sub").value,
+						intro: $("#b-intro").value,
+						race: { one: $("#b-one").value, many: $("#b-many").value },
+						incumbentPrefix: $("#b-pre").value,
+						electionYear: $("#b-year").value,
+						colors: {
+							primary: readColor("b-c1", "Main color"),
+							accent: readColor("b-c2", "Accent color"),
+						},
+					}));
+					basics();
+					say($("#b-msg"), "Saved.", true);
+				});
+			}
+
+			// ---------- Import ----------
+			function answers() {
+				const el = $("#s2");
+				el.innerHTML = `${head(2, "Add candidates’ answers", D.responses ? `${count(D.responses, "response")}, ${esc(D.generated)}` : "")}
+					<p>Export your form’s responses as a <b>CSV file</b>, then choose it here. In Google Forms, open the linked spreadsheet and select <b>File &gt; Download &gt; Comma-separated values</b>. To add newer answers later, export the whole spreadsheet again and repeat this step.</p>
+					<p class="hint">Email, phone and address columns are always left out. The CSV file itself isn’t kept.</p>
+					<label for="i-file">Your CSV file</label><input type="file" id="i-file" accept=".csv,.tsv,text/csv">
+					<p class="msg" id="i-msg" role="status"></p><div id="i-out"></div>`;
+				$("#i-file").onchange = async (e) => {
+					const f = e.target.files[0];
+					if (!f) return;
+					F = { csv: await f.text(), mapping: D.mapping ?? undefined, roster: undefined };
+					check();
+				};
+			}
+			async function check(save) {
+				const msg = $("#i-msg");
+				say(msg, "Reading…", true);
+				try {
+					const r = await api("setup/import", {
+						...F,
+						save,
+						today: new Date().toLocaleDateString("en-US", { dateStyle: "medium" }),
+					});
+					F.mapping = r.mapping;
+					F.roster = r.needsColumns ? F.roster : r.roster;
+					msg.textContent = "";
+					if (r.saved) {
+						await load();
+						say(
+							$("#i-msg"),
+							`Saved ${count(r.responses, "response")}. The site now shows your candidates.`,
+							true,
+						);
+						$("#s2").scrollIntoView();
+						return;
+					}
+					preview(r);
+				} catch (e) {
+					say(msg, e.message);
+					if (F.last) preview(F.last, true);
+				}
+			}
+			function preview(r) {
+				F.last = r;
+				const m = r.mapping,
+					opt = (v, none) =>
+						(none ? `<option value="">${none}</option>` : "") +
+						r.columns
+							.map(
+								(c) =>
+									`<option ${c === v ? "selected" : ""} value="${esc(c)}">${esc(c.slice(0, 90))}</option>`,
+							)
+							.join("");
+				const special = [m.nameColumn, m.raceColumn, m.officeColumn, m.timestampColumn];
+				const all = (r.races ?? []).flatMap((x) => x.candidates.map((c) => [x, c]));
+				const near = (p) =>
+					all
+						.filter(([x]) => !p.raceId || x.id === p.raceId)
+						.concat(p.raceId ? all.filter(([x]) => x.id !== p.raceId) : []);
+				$("#i-out").innerHTML = `
+					<h3>Which column is which?</h3>
+					<div class="row">
+					<div><label for="m-name">Candidate’s name</label><select id="m-name">${opt(m.nameColumn, "Choose a column")}</select></div>
+					<div><label for="m-race">Their ${esc(D.settings.race.one)}</label><select id="m-race">${opt(m.raceColumn, "Choose a column")}</select></div>
+					<div><label for="m-office">Chamber or office <small>(if your form asks “House or Senate?” separately)</small></label><select id="m-office">${opt(m.officeColumn, "Not a separate question")}</select></div>
+					<div><label for="m-time">When they answered</label><select id="m-time">${opt(m.timestampColumn, "Not in this file")}</select></div>
+					<div><label for="m-order">Dates look like</label><select id="m-order"><option value="MDY">12/31/2026 (month first)</option><option value="DMY" ${m.dateOrder === "DMY" ? "selected" : ""}>31/12/2026 (day first)</option></select></div>
+					<div><label for="m-dead">Deadline <small>(optional, marks later answers “Late”)</small></label><input type="datetime-local" id="m-dead" value="${esc(m.deadline ?? "")}"></div>
+					</div>
+					<label>Columns to show <small>(clear any you want to keep private, such as notes to staff)</small></label>
+					<div class="cols">${r.columns
+						.filter((c) => !special.includes(c))
+						.map(
+							(c) =>
+								`<label class="check"><input type="checkbox" data-col="${esc(c)}" ${m.excludeColumns.includes(c) || r.leftOut?.includes(c) ? "" : "checked"}><span>${esc(c)}</span></label>`,
+						)
+						.join("")}</div>
+					${
+						r.needsColumns
+							? ""
+							: `
+					<h3>Everyone who’s running</h3>
+					<p>One candidate per line: ${esc(D.settings.race.one)}, name, and <code>incumbent</code> if they hold the seat now. We started with everyone who answered. <b>Add the candidates who didn’t</b>, so the site can show that. You can paste three columns from a spreadsheet.</p>
+					<label for="m-roster">Candidate list</label><textarea id="m-roster" spellcheck="false">${esc(r.roster)}</textarea>`
+					}
+					<div class="btns"><button class="alt" id="m-again">Check again</button></div>
+					${
+						r.needsColumns
+							? ""
+							: `
+					${
+						r.problems.length
+							? `<div class="box warn"><h3 style="margin-top:0">Who are these?</h3><p>${count(r.problems.length, "response doesn’t", "responses don’t")} match your candidate list. Choose who each one is, or fix the list above.</p>
+						<table>${r.problems
+							.map(
+								(p) =>
+									`<tr><td><b>${esc(p.name)}</b><br>${esc(p.race)}<br><span class="hint">${esc(p.why)}</span></td><td><select data-key="${esc(p.key)}" aria-label="Who is ${esc(p.name)}?"><option value="?">Choose…</option><option value="">Skip this response (a test, for example)</option>${near(
+										p,
+									)
+										.map(
+											([x, c]) =>
+												`<option value="${esc(x.id + "|" + c.name)}">${esc(c.name)}, ${esc(x.name)}</option>`,
+										)
+										.join("")}</select></td></tr>`,
+							)
+							.join("")}</table>
+						<div class="btns"><button id="m-fix">Use these choices</button></div></div>`
+							: ""
+					}
+					${r.lost.length ? `<div class="box warn"><b>These saved decisions are for a ${esc(D.settings.race.one)} or candidate that’s no longer listed:</b> ${esc(r.lost.join("; "))}. Put them back on the list, or clear those decisions first.</div>` : ""}
+					${r.contact.length ? `<div class="box warn"><b>Check these answers for contact details:</b> ${esc(r.contact.join(", "))}. They seem to include an email address or phone number, which would show on the site.</div>` : ""}
+					${r.repeats.length ? `<div class="box"><b>Answered more than once:</b> ${esc(r.repeats.join(", "))}. The site shows only the latest answers.</div>` : ""}
+					<div class="box"><b>Ready to show:</b> ${count(r.responses, "response")} and ${count(r.questions.length, "question")} in ${esc(r.races.length === 1 ? "1 " + D.settings.race.one : r.races.length + " " + D.settings.race.many)}.
+						<ul>${r.races.map((x) => `<li>${esc(x.name)}: ${x.candidates.map((c) => esc(c.name) + (c.responded ? "" : " <span class='hint'>(no answers)</span>")).join(", ")}</li>`).join("")}</ul></div>
+					<div class="btns"><button id="m-save" ${r.problems.length || r.lost.length ? "disabled" : ""}>Save and show on the site</button></div>`
+					}`;
+				const read = () => {
+					F.mapping = {
+						...F.mapping,
+						nameColumn: $("#m-name").value,
+						raceColumn: $("#m-race").value,
+						officeColumn: $("#m-office").value || null,
+						timestampColumn: $("#m-time").value || null,
+						dateOrder: $("#m-order").value,
+						deadline: $("#m-dead").value || null,
+						excludeColumns: [...document.querySelectorAll("[data-col]")]
+							.filter((x) => !x.checked)
+							.map((x) => x.dataset.col),
+					};
+					// A different name or race column means a different starting list.
+					const moved =
+						F.mapping.nameColumn !== m.nameColumn ||
+						F.mapping.raceColumn !== m.raceColumn ||
+						F.mapping.officeColumn !== m.officeColumn;
+					F.roster = moved && !D.races.length ? undefined : ($("#m-roster")?.value ?? F.roster);
+				};
+				$("#m-again").onclick = () => {
+					read();
+					check();
+				};
+				if ($("#m-save"))
+					$("#m-save").onclick = () => {
+						read();
+						check(true);
+					};
+				if ($("#m-fix"))
+					$("#m-fix").onclick = () => {
+						read();
+						F.mapping.matches = { ...F.mapping.matches };
+						document.querySelectorAll("[data-key]").forEach((x) => {
+							if (x.value !== "?") F.mapping.matches[x.dataset.key] = x.value;
+						});
+						check();
+					};
+			}
+
+			// ---------- Maps ----------
+			const CENSUS =
+				"https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer";
+			// What the races are for. "local" comes from a file, the rest from the Census Bureau.
+			const KINDS = {
+				congress: ["U.S. House of Representatives", /Congressional Districts$/],
+				upper: ["State senate", /State Legislative Districts - Upper$/],
+				lower: ["State house or assembly", /State Legislative Districts - Lower$/],
+				county: ["Whole counties", /^Counties$/],
+				city: ["Whole cities, towns or villages", /^Incorporated Places$/],
+				township: ["Townships", /^County Subdivisions$/],
+				school: ["Unified school districts", /^Unified School Districts$/],
+				local: ["City council, county board or other local districts"],
+			};
+			const STATES =
+				"01 Alabama,02 Alaska,04 Arizona,05 Arkansas,06 California,08 Colorado,09 Connecticut,10 Delaware,11 District of Columbia,12 Florida,13 Georgia,15 Hawaii,16 Idaho,17 Illinois,18 Indiana,19 Iowa,20 Kansas,21 Kentucky,22 Louisiana,23 Maine,24 Maryland,25 Massachusetts,26 Michigan,27 Minnesota,28 Mississippi,29 Missouri,30 Montana,31 Nebraska,32 Nevada,33 New Hampshire,34 New Jersey,35 New Mexico,36 New York,37 North Carolina,38 North Dakota,39 Ohio,40 Oklahoma,41 Oregon,42 Pennsylvania,44 Rhode Island,45 South Carolina,46 South Dakota,47 Tennessee,48 Texas,49 Utah,50 Vermont,51 Virginia,53 Washington,54 West Virginia,55 Wisconsin,56 Wyoming,72 Puerto Rico"
+					.split(",")
+					.map((s) => [s.slice(0, 2), s.slice(3)]);
+
+			function maps() {
+				const el = $("#s3"),
+					have = D.maps?.races ?? [];
+				if (!D.races.length) {
+					el.innerHTML = `${extra("Maps", "Optional")}<p>Add your candidates’ answers first, so there are ${esc(D.settings.race.many)} to match.</p>`;
+					return;
+				}
+				const without = D.races.filter((r) => !have.includes(r.id));
+				const one = esc(D.settings.race.one);
+				el.innerHTML = `${extra("Maps", have.length ? `${have.length} of ${D.races.length} have a map` : "Optional")}
+					<p>Each ${one}’s page can show a street map with its boundary.</p>
+					${have.length && without.length ? `<p class="hint">No map: ${esc(without.map((r) => r.name).join(", "))}</p>` : ""}
+					<h3>What are these races for?</h3><p>Choose all that fit. For a whole state legislature, choose both the senate and the house.</p>
+					<div class="cols" style="max-height: none">${Object.entries(KINDS)
+						.map(
+							([k, [n]]) =>
+								`<label class="check"><input type="checkbox" name="kind" value="${k}"><span>${n}</span></label>`,
+						)
+						.join("")}</div>
+					<div id="g-census" hidden><label for="g-state">State</label><select id="g-state"><option value="">Choose a state</option>${STATES.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</select><p class="hint">We’ll get the official boundaries from the U.S. Census Bureau.</p></div>
+					<div id="g-file" hidden><label for="g-up">Local district boundaries <small>(a GeoJSON file, often on your city or county’s open data website)</small></label><input type="file" id="g-up" accept=".geojson,.json">
+						<div id="g-prop"></div><label for="g-credit">Where the file is from <small>(shown under each map)</small></label><input type="text" id="g-credit" placeholder="City of Springfield"></div>
+					<div class="btns"><button id="g-find" disabled>Find boundaries</button></div><p class="msg" id="g-msg" role="status"></p><div id="g-out"></div>`;
+				let file = null;
+				const kinds = () => [...el.querySelectorAll('[name="kind"]:checked')].map((x) => x.value);
+				const clear = () => {
+					$("#g-out").innerHTML = "";
+					$("#g-msg").textContent = "";
+				};
+				el.querySelectorAll('[name="kind"]').forEach((x) => {
+					x.onchange = () => {
+						clear();
+						$("#g-census").hidden = !kinds().some((k) => k !== "local");
+						$("#g-file").hidden = !kinds().includes("local");
+						$("#g-find").disabled = !kinds().length;
+					};
+				});
+				$("#g-state").onchange = clear;
+				press($("#g-find"), $("#g-msg"), async () => {
+					const k = kinds(),
+						items = [],
+						empty = [];
+					if (k.includes("local")) {
+						if (!file) throw new Error("Choose your boundary file.");
+						items.push(...fromFile(file, $("#g-key").value));
+					}
+					if (k.some((x) => x !== "local") && !$("#g-state").value)
+						throw new Error("Choose a state.");
+					say($("#g-msg"), "Looking. This can take a minute…", true);
+					for (const kind of k.filter((x) => x !== "local")) {
+						const list = await censusList($("#g-state").value, kind);
+						if (!list.length) empty.push(KINDS[kind][0]);
+						items.push(...list);
+					}
+					await review(items, k, empty);
+					$("#g-msg").textContent = "";
+				});
+				$("#g-up").onchange = async (e) => {
+					clear();
+					file = null;
+					$("#g-prop").innerHTML = "";
+					const f = e.target.files[0];
+					if (!f) return;
+					try {
+						let g;
+						try {
+							g = JSON.parse(await f.text());
+						} catch {
+							throw new Error("This isn’t a GeoJSON file.");
+						}
+						const fs = (g.features ?? []).filter((x) => /Polygon$/.test(x.geometry?.type));
+						if (!fs.length) throw new Error("This file has no boundaries in it.");
+						const props = [
+							...new Set(fs.slice(0, 50).flatMap((x) => Object.keys(x.properties ?? {}))),
+						];
+						const score = (p) => {
+							const items = fromFile(fs, p);
+							return D.races.filter((r) => fits(r, items, kinds()).length === 1).length;
+						};
+						const best = props.map((p) => [score(p), p]).sort((a, b) => b[0] - a[0])[0];
+						file = fs;
+						$("#g-prop").innerHTML =
+							`<label for="g-key">Which field names the ${one}?</label><select id="g-key">${props.map((p) => `<option ${p === best?.[1] ? "selected" : ""} value="${esc(p)}">${esc(p)} (such as ${esc(String(fs[0].properties?.[p]).slice(0, 40))})</option>`).join("")}</select>`;
+						$("#g-key").onchange = clear;
+					} catch (err) {
+						say($("#g-msg"), err.message);
+					}
+				};
+			}
+
+			// matching:start (scripts/check_setup_page.mjs tests this part)
+			const norm = (s) =>
+				String(s ?? "")
+					.toLowerCase()
+					.normalize("NFD")
+					.replace(/[\u0300-\u036f]/g, "")
+					.replace(/[^a-z0-9]+/g, " ")
+					.replace(/\b0+(?=\d)/g, "")
+					.trim();
+			// The only number in a name, with its letter: "2nd" is 2, "District 02A" is 2a.
+			const code = (s) => {
+				const n = norm(s).match(/\d+[a-z]*/g);
+				return n?.length === 1 ? n[0].replace(/(st|nd|rd|th)$/, "") : null;
+			};
+			// Which body a race's name says it's for, if it says.
+			const body = (s) =>
+				/\bu\.? ?s\.? senat/i.test(s)
+					? "none"
+					: /congress|\bu\.? ?s\.? (house|rep)|\bcd\b/i.test(s)
+						? "congress"
+						: /\bsenat|\bupper\b|\bsd\b/i.test(s)
+							? "upper"
+							: /\bhouse\b|assembl|representative|delegate|\blower\b|\bhd\b|\bad\b/i.test(s)
+								? "lower"
+								: null;
+			// The boundaries a race could go with. One means a match, and more than one means asking.
+			const pool = (race, items, kinds) => {
+				const b = body(race.name);
+				return items.filter((x) =>
+					x.kind === "local" ? !b || !kinds.includes(b) : !b || x.kind === b,
+				);
+			};
+			function fits(race, items, kinds) {
+				const all = pool(race, items, kinds),
+					n = norm(race.name),
+					c = code(race.name);
+				const same = all.filter((x) => norm(x.name) === n || norm(x.full) === n);
+				if (same.length) return same;
+				const within = all.filter(
+					(x) => norm(x.name) && code(x.name) === c && ` ${n} `.includes(` ${norm(x.name)} `),
+				);
+				const longest = Math.max(...within.map((x) => norm(x.name).length));
+				if (within.length) return within.filter((x) => norm(x.name).length === longest);
+				if (!c) return [];
+				return all.filter(
+					(x) => code(x.name) === c && (x.kind === "local" || /^\d+[a-z]*$/.test(norm(x.name))),
+				);
+			}
+			// A district can be in several pieces, so pieces with the same name go together.
+			function fromFile(features, key) {
+				const by = new Map();
+				for (const x of features) {
+					const name = String(x.properties?.[key] ?? "").trim();
+					if (!name) continue;
+					if (!by.has(name))
+						by.set(name, { id: "local " + name, kind: "local", name, full: name, shapes: [] });
+					by.get(name).shapes.push(x.geometry);
+				}
+				return [...by.values()];
+			}
+			// matching:end
+
+			async function censusGet(path, params) {
+				let r, d;
+				try {
+					r = await fetch(CENSUS + path + "?" + new URLSearchParams(params));
+					d = await r.json();
+				} catch {
+					d = { error: true };
+				}
+				if (!r?.ok || d.error)
+					throw new Error(
+						"The Census Bureau’s map service isn’t answering. Try again in a few minutes.",
+					);
+				return d;
+			}
+			let censusLayers;
+			async function censusList(state, kind) {
+				censusLayers ??= (await censusGet("", { f: "json" })).layers;
+				const layer = censusLayers.find((l) => KINDS[kind][1].test(l.name));
+				if (!layer) return [];
+				const list = [];
+				for (let from = 0, more = true; more;) {
+					const d = await censusGet(`/${layer.id}/query`, {
+						where: `STATE='${state}'`,
+						outFields: "GEOID,NAME,BASENAME",
+						returnGeometry: false,
+						orderByFields: "GEOID",
+						resultOffset: from,
+						f: "json",
+					});
+					list.push(
+						...d.features.map(({ attributes: a }) => ({
+							id: `${kind} ${a.GEOID}`,
+							geoid: a.GEOID,
+							layer: layer.id,
+							kind,
+							name: a.BASENAME,
+							full: a.NAME,
+						})),
+					);
+					more = !!d.exceededTransferLimit && d.features.length > 0;
+					from = list.length;
+				}
+				return list.filter((x) => !/not defined/i.test(x.name));
+			}
+			// Gets the shapes of the chosen boundaries that aren't here yet, 20 at a time.
+			async function getShapes(items) {
+				const need = [...new Set(items)].filter((x) => !x.shapes);
+				for (const layer of new Set(need.map((x) => x.layer))) {
+					const list = need.filter((x) => x.layer === layer);
+					for (let i = 0; i < list.length; i += 20) {
+						const part = list.slice(i, i + 20);
+						const d = await censusGet(`/${layer}/query`, {
+							where: `GEOID IN (${part.map((x) => `'${x.geoid}'`).join(",")})`,
+							outFields: "GEOID",
+							outSR: 4326,
+							geometryPrecision: 5,
+							maxAllowableOffset: 0.0001,
+							f: "geojson",
+						});
+						for (const x of part)
+							x.shapes = d.features
+								.filter((f) => f.properties.GEOID === x.geoid)
+								.map((f) => f.geometry);
+					}
+				}
+			}
+			// Drop points that hardly change the line (Douglas-Peucker), so maps load quickly.
+			function thin(ring, tol) {
+				const keep = new Uint8Array(ring.length);
+				keep[0] = keep[ring.length - 1] = 1;
+				const far = ring.reduce(
+					(b, p, i) => {
+						const d = (p[0] - ring[0][0]) ** 2 + (p[1] - ring[0][1]) ** 2;
+						return d > b[0] ? [d, i] : b;
+					},
+					[0, 0],
+				)[1];
+				keep[far] = 1;
+				const todo = [
+					[0, far],
+					[far, ring.length - 1],
+				];
+				while (todo.length) {
+					const [a, b] = todo.pop();
+					let max = 0,
+						at = 0;
+					const [x1, y1] = ring[a],
+						dx = ring[b][0] - x1,
+						dy = ring[b][1] - y1,
+						len = Math.hypot(dx, dy) || 1e-12;
+					for (let i = a + 1; i < b; i++) {
+						const d = Math.abs(dy * (ring[i][0] - x1) - dx * (ring[i][1] - y1)) / len;
+						if (d > max) {
+							max = d;
+							at = i;
+						}
+					}
+					if (max > tol) {
+						keep[at] = 1;
+						todo.push([a, at], [at, b]);
+					}
+				}
+				const r = ring
+					.filter((_, i) => keep[i])
+					.map((p) => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]);
+				return r.length >= 4 ? r : null;
+			}
+			function shapesFrom(found) {
+				const polys = {};
+				for (const x of found)
+					(polys[x.race.id] ??= []).push(
+						...(x.geometry.type === "Polygon" ? [x.geometry.coordinates] : x.geometry.coordinates),
+					);
+				for (let tol = 0.00005; ; tol *= 2) {
+					const out = {};
+					for (const [id, ps] of Object.entries(polys)) {
+						const c = ps
+							.map((p) => p.map((r) => thin(r, tol)).filter(Boolean))
+							.filter((p) => p.length);
+						if (c.length) out[id] = { type: "MultiPolygon", coordinates: c };
+					}
+					if (JSON.stringify(out).length < 1.7e6 || tol > 0.02) return out;
+				}
+			}
+			async function review(items, kinds, empty) {
+				const byId = new Map(items.map((x) => [x.id, x]));
+				const start = D.races.map((race) => ({
+					race,
+					hits: fits(race, items, kinds),
+					all: pool(race, items, kinds),
+				}));
+				const option = (x, on) =>
+					`<option value="${esc(x.id)}"${on ? " selected" : ""}>${esc(x.full)}</option>`;
+				await getShapes(start.filter((x) => x.hits.length === 1).map((x) => x.hits[0]));
+				$("#g-out").innerHTML =
+					`${empty.length ? `<div class="box warn">The Census Bureau has none of these for that state: ${esc(empty.join(", "))}.</div>` : ""}
+					<h3>Is this the right place?</h3><p>Check the map and the list. Change any that are wrong.</p>
+					<div id="g-map" role="img" aria-label="Map of the boundaries found"></div>
+					<p class="hint">Streets: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
+					<div class="box" id="g-count" role="status"></div>
+					<table>${start
+						.map(({ race, hits, all }, i) => {
+							const others = all.length <= 500 ? all.filter((x) => !hits.includes(x)) : [];
+							return `<tr><td><label for="g-r${i}" style="margin:0">${esc(race.name)}</label></td><td><select id="g-r${i}" data-race="${esc(race.id)}">${hits.length > 1 ? '<option value="?">Choose one…</option>' : ""}${hits.map((x) => option(x, hits.length === 1)).join("")}<option value=""${hits.length ? "" : " selected"}>No map</option>${others.length ? `<optgroup label="Others">${others.map((x) => option(x)).join("")}</optgroup>` : ""}</select></td></tr>`;
+						})
+						.join("")}</table>
+					<div class="btns"><button id="g-save">Save maps</button></div>`;
+				const selects = [...$("#g-out").querySelectorAll("[data-race]")];
+				const chosen = () =>
+					selects
+						.map((x) => ({
+							race: D.races.find((r) => r.id === x.dataset.race),
+							item: byId.get(x.value),
+						}))
+						.filter((x) => x.item);
+				const found = () =>
+					chosen().flatMap(({ race, item }) => item.shapes.map((geometry) => ({ race, geometry })));
+				const show = () => {
+					const open = selects.filter((x) => x.value === "?").length,
+						n = chosen().length;
+					$("#g-count").className = "box" + (open ? " warn" : "");
+					$("#g-count").innerHTML =
+						`<b>${n} of ${D.races.length} ${n === 1 ? "has" : "have"} a boundary.</b>${open ? ` ${open} could go with more than one, so choose below. To avoid this, put the chamber in the name, such as “Senate District 2”.` : ""}`;
+					$("#g-save").disabled = !n || open > 0;
+					previewMap(found());
+				};
+				selects.forEach((x) => {
+					x.onchange = async () => {
+						$("#g-save").disabled = true;
+						try {
+							await getShapes(chosen().map((c) => c.item));
+							show();
+						} catch (e) {
+							x.value = "";
+							show();
+							say($("#g-msg"), e.message);
+						}
+					};
+				});
+				show();
+				press($("#g-save"), $("#g-msg"), async () => {
+					const used = new Set(chosen().map((x) => x.item.kind === "local"));
+					const credit = [
+						used.has(false) && "U.S. Census Bureau",
+						used.has(true) && $("#g-credit").value.trim(),
+					]
+						.filter(Boolean)
+						.join("; ");
+					await api("setup/maps", { credit, shapes: shapesFrom(found()) });
+					await load();
+					say($("#g-msg"), "Saved. Each page now shows its map.", true);
+					$("#s3").scrollIntoView();
+				});
+			}
+			// All the boundaries on one street map, so a wrong state or city is easy to spot.
+			let mapLibrary, map;
+			function loadMapLibrary() {
+				const at = "https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl";
+				const add = (tag, props) =>
+					new Promise((ok, no) =>
+						document.head.append(
+							Object.assign(document.createElement(tag), {
+								crossOrigin: "anonymous",
+								onload: ok,
+								onerror: no,
+								...props,
+							}),
+						),
+					);
+				return (mapLibrary ??= Promise.all([
+					add("link", {
+						rel: "stylesheet",
+						href: at + ".css",
+						integrity: "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK",
+					}),
+					add("script", {
+						src: at + ".js",
+						integrity: "sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF",
+					}),
+				]));
+			}
+			// The full map credits start folded behind the "i" button.
+			const foldCredits = (m) => {
+				const el = m.getContainer().querySelector(".maplibregl-ctrl-attrib");
+				el?.classList.remove("maplibregl-compact-show");
+				el?.removeAttribute("open");
+			};
+			async function previewMap(found) {
+				const box = $("#g-map");
+				box.hidden = !found.length;
+				map?.remove();
+				map = null;
+				if (!found.length) return;
+				try {
+					await loadMapLibrary();
+					if (!box.isConnected) return;
+					const b = new maplibregl.LngLatBounds();
+					for (const { geometry: g } of found)
+						g.coordinates.flat(g.type === "MultiPolygon" ? 2 : 1).forEach((p) => b.extend(p));
+					map?.remove();
+					const m = (map = new maplibregl.Map({
+						container: box,
+						style: "https://tiles.openfreemap.org/styles/positron",
+						bounds: b,
+						fitBoundsOptions: { padding: 20 },
+						cooperativeGestures: true,
+						attributionControl: { compact: true },
+					}));
+					m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+					foldCredits(m);
+					m.on("load", () => {
+						foldCredits(m);
+						m.addSource("found", {
+							type: "geojson",
+							data: {
+								type: "FeatureCollection",
+								features: found.map(({ race, geometry }) => ({
+									type: "Feature",
+									properties: { name: race.name },
+									geometry,
+								})),
+							},
+						});
+						const color = D.settings.colors.accent;
+						m.addLayer({
+							id: "found-fill",
+							type: "fill",
+							source: "found",
+							paint: { "fill-color": color, "fill-opacity": 0.12 },
+						});
+						m.addLayer({
+							id: "found-line",
+							type: "line",
+							source: "found",
+							paint: { "line-color": color, "line-width": 2 },
+						});
+						m.addLayer({
+							id: "found-name",
+							type: "symbol",
+							source: "found",
+							layout: {
+								"text-field": ["get", "name"],
+								"text-font": ["Noto Sans Bold"],
+								"text-size": 12,
+							},
+							paint: { "text-color": "#1e1e1e", "text-halo-color": "#fff", "text-halo-width": 2 },
+						});
+						box.dataset.ready = "1";
+					});
+				} catch (e) {
+					console.error(e);
+					box.innerHTML = '<p class="hint">The map didn’t load. Check the list below instead.</p>';
+				}
+			}
+
+			// ---------- Who can see it ----------
+			function people() {
+				const el = $("#s4"),
+					P = D.passwords;
+				const row = (role, title, what) =>
+					`<tr><td><b>${title}</b><br><span class="hint">${what}</span></td><td>${P[role] ? "On" : "Off"}</td><td><div class="btns" style="margin:0"><button class="alt" data-pw="${role}">${P[role] ? "New password" : "Turn on"}</button>${P[role] && role !== "editor" ? `<button class="alt" data-off="${role}">Turn off</button>` : ""}</div></td></tr>`;
+				el.innerHTML = `${extra("Who can see it", D.access ? "" : D.public ? "Anyone" : P.committee || P.member ? "People with a password" : "Only editors for now")}
+					${
+						D.access
+							? `<div class="box">Cloudflare Access handles sign-in for this site, so these passwords aren’t used. People on your <code>EDITORS</code> list can edit, and everyone else you allow sees the committee’s view.</div>`
+							: `
+					<p>Each group has its own password. Send people only the one for their group. A new password signs out everyone who used the old one.</p>
+					<table>${row("editor", "Editors", "Set up the site and record decisions")}${row("committee", "Committee", "See everything, including votes and notes, but can’t change it")}${row("member", "Members", "See candidates’ answers and maps only. Never votes or notes")}</table>
+					<div id="p-out"></div>
+					<h3>Public</h3><p>When this is on, anyone with the link can read candidates’ answers without a password, and search engines can list the site. Votes and notes stay private.</p>
+					<label class="check"><input type="checkbox" id="p-public" ${D.public ? "checked" : ""}> Anyone can read the candidates’ answers</label>`
+					}
+					<p class="msg" id="p-msg" role="status"></p>`;
+				if (D.access) return;
+				const msg = $("#p-msg");
+				el.querySelectorAll("[data-pw]").forEach((b) =>
+					press(b, msg, async () => {
+						const role = b.dataset.pw;
+						if (
+							P[role] &&
+							!confirm("Make a new password? Everyone who used the old one will be signed out.")
+						)
+							return;
+						const { password } = await api("setup/password", { role });
+						P[role] = true;
+						people();
+						$("#p-out").innerHTML =
+							`<div class="box"><b>New password for ${{ editor: "editors", committee: "the committee", member: "members" }[role]}</b>${showPassword(password)}</div>`;
+					}),
+				);
+				el.querySelectorAll("[data-off]").forEach((b) =>
+					press(b, msg, async () => {
+						if (!confirm("Turn off this password? Everyone who used it will be signed out."))
+							return;
+						await api("setup/password", { role: b.dataset.off, off: true });
+						P[b.dataset.off] = false;
+						people();
+					}),
+				);
+				$("#p-public").onchange = async (e) => {
+					const on = e.target.checked;
+					if (
+						on &&
+						!confirm(
+							"Let anyone read the candidates’ answers? Check the site with a member password first to see exactly what they’ll see.",
+						)
+					) {
+						e.target.checked = false;
+						return;
+					}
+					try {
+						await api("setup/public", { on });
+						D.public = on;
+						people();
+						say(
+							$("#p-msg"),
+							on ? "The answers are public now." : "The answers are private again.",
+							true,
+						);
+					} catch (err) {
+						e.target.checked = !on;
+						say(msg, err.message);
+					}
+				};
+			}
+
+			function upkeep() {
+				$("#s5").innerHTML = `${extra("Backups and handing over")}
+					<h3>Back up</h3><p>Download everything: settings, answers, maps, photos, interviews, decisions and every past version of a decision. Do this after each meeting. The file includes your private notes, so store it carefully.</p>
+					<div class="btns"><a href="/api/setup/backup" download><button class="alt" type="button">Download a backup</button></a></div>
+					<h3>Restore a backup</h3><p>Puts back everything in a full backup, in place of what’s here now. Your passwords, and who can see the site, stay as they are.</p>
+					<label for="r-file">Backup file</label><input type="file" id="r-file" accept=".json,application/json"><p id="r-what"></p>
+					<div class="btns"><button class="bad" id="r-go" hidden>Replace everything with this backup</button></div><p class="msg" id="r-msg" role="alert"></p>
+					<h3>Hand it over</h3><p>When leaders change, make new passwords under “Who can see it”, and add a new person to your GitHub and Cloudflare accounts.</p>
+					<h3>Delete everything</h3><p>After the election, you can erase the answers, votes, notes and passwords. This can’t be undone, so download a backup first.</p>
+					<label for="d-c">Type <code>delete everything</code> to confirm</label><input type="text" id="d-c" autocomplete="off">
+					<div class="btns"><button class="bad" id="d-go">Delete everything</button></div><p class="msg" id="d-msg" role="alert"></p>`;
+				let backup = null;
+				$("#r-file").onchange = async (e) => {
+					backup = null;
+					$("#r-go").hidden = true;
+					$("#r-what").textContent = $("#r-msg").textContent = "";
+					try {
+						const b = JSON.parse(await e.target.files[0].text());
+						if (!b.questionnaires?.races) throw new Error();
+						backup = b;
+						const made = new Date(b.made).toLocaleString("en-US", {
+							dateStyle: "medium",
+							timeStyle: "short",
+						});
+						$("#r-what").textContent =
+							`Made ${made}: ${b.questionnaires.races.length} ${C.race.many}, ${(b.decisions ?? []).filter((d) => d.choice).length} decisions.`;
+						$("#r-go").hidden = false;
+					} catch {
+						say(
+							$("#r-msg"),
+							"This isn’t a full backup from this app. Choose the file named endorsement-backup.",
+						);
+					}
+				};
+				press($("#r-go"), $("#r-msg"), async () => {
+					await api("setup/restore", { backup });
+					location.href = "/";
+				});
+				press($("#d-go"), $("#d-msg"), async () => {
+					await api("setup/delete", { confirm: $("#d-c").value.trim().toLowerCase() });
+					location.href = "/";
+				});
+			}
+
+			if (C.claim) claim();
+			else
+				load().catch((e) => {
+					$("#main").textContent = e.message;
+				});
+		</script>
+	</body>
+</html>
