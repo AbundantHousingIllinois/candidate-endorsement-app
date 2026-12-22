@@ -41,9 +41,11 @@ import {
 import {
 	build,
 	guessMapping,
+	leftOutColumns,
+	privateColumns,
 	type Mapping,
-	parseCsv,
 	parseRoster,
+	readTable,
 	type Roster,
 	rosterFromRows,
 	rosterText,
@@ -53,7 +55,6 @@ import {
 	type Decision,
 	deleteContent,
 	deleteEverything,
-	deletePractice,
 	ensureSchema,
 	getAll,
 	getContent,
@@ -63,6 +64,7 @@ import {
 	patchContent,
 	putDecision,
 	replaceAll,
+	saveImport,
 	setContent,
 	TooBig,
 } from "./store.ts";
@@ -257,7 +259,11 @@ async function saveDecision(
 		updated_by: who.name || "An editor",
 		updated_at: new Date().toISOString(),
 	};
-	await putDecision(d);
+	const seen = typeof body.seen === "string" || body.seen === null ? body.seen : undefined;
+	if (!(await putDecision(d, seen))) {
+		const current = (await getDecisions()).find((x) => x.race === id);
+		return json({ error: "Someone else saved a newer decision. Reload the page.", current }, 409);
+	}
 	return json(d);
 }
 
@@ -370,6 +376,9 @@ function readMapping(v: unknown, head: string[]): Mapping {
 		excludeColumns: Array.isArray(m.excludeColumns)
 			? m.excludeColumns.filter((c) => typeof c === "string")
 			: g.excludeColumns,
+		showColumns: Array.isArray(m.showColumns)
+			? m.showColumns.filter((c) => typeof c === "string")
+			: [],
 		dateOrder: m.dateOrder === "DMY" ? "DMY" : "MDY",
 		deadline: clean(m.deadline, 30),
 		matches: Object.fromEntries(
@@ -382,14 +391,7 @@ function readMapping(v: unknown, head: string[]): Mapping {
 // The CSV itself isn't kept, so contact columns are never stored.
 async function importAnswers(b: Record<string, unknown>): Promise<Response> {
 	if (typeof b.csv !== "string" || !b.csv.trim()) return bad("Choose a CSV file first.");
-	const first = b.csv.slice(0, b.csv.indexOf("\n") + 1 || undefined);
-	const comma =
-		!first.includes(",") && first.includes(";")
-			? ";"
-			: !first.includes(",") && first.includes("\t")
-				? "\t"
-				: ",";
-	const rows = parseCsv(b.csv, comma);
+	const rows = readTable(b.csv);
 	if (rows.length < 2)
 		return bad(
 			"This file has no responses. It needs a row of questions, then one row for each response.",
@@ -404,22 +406,67 @@ async function importAnswers(b: Record<string, unknown>): Promise<Response> {
 	const before = (await getContent<Roster[]>("roster")) ?? [];
 	// Until the first import, any decisions are practice ones for the made-up sample.
 	const firstTime = !(await getContent("questionnaires"));
-	const found = { columns: head.filter(Boolean), rows: rows.length - 1, mapping };
+	const found = {
+		columns: head.filter(Boolean),
+		rows: rows.length - 1,
+		mapping,
+		leftOut: leftOutColumns(rows, mapping),
+		looksPrivate: privateColumns(rows, mapping),
+	};
+	const settings = await loadSettings();
+	const maps = await getContent<Maps>("maps");
+	const wording = await getContent<Stored["wording"]>("wording");
+	const stored: Stored = firstTime
+		? { photos: [], interviews: {}, decisions: [], maps: null, wording: null, settings }
+		: {
+				photos: await getKeys("photo:"),
+				interviews: await getAll<Interview>("interview:"),
+				decisions: await getDecisions(),
+				maps,
+				wording,
+				settings,
+			};
+	const choices = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+	const raceChoices = choices(b.raceRenames);
 	if (!mapping.nameColumn || !mapping.raceColumn)
 		return json({ ...found, roster: rosterText(before), needsColumns: true });
 
 	const suggested = before.length
 		? rosterText(before)
-		: rosterFromRows(rows, mapping, (await loadSettings()).race.one);
+		: rosterFromRows(rows, mapping, settings.race.one);
 	const text = typeof b.roster === "string" ? b.roster : suggested;
-	const roster = parseRoster(text, before);
 	// The browser knows what day it is there. This server is on UTC.
 	const generated =
 		clean(b.today, 30) ?? new Date().toLocaleDateString("en-US", { dateStyle: "medium" });
-	const r = build(rows, roster, mapping, generated);
+	let roster: Roster[], r: ReturnType<typeof build>, followed: ReturnType<typeof followNames>;
+	try {
+		const taken = [
+			...stored.photos.map((k) => k.split(":")[0]),
+			...Object.keys(stored.interviews),
+			...stored.decisions.map((d) => d.race),
+			...Object.keys(maps?.shapes ?? {}),
+			...Object.keys(settings.picksByRace ?? {}),
+		];
+		roster = parseRoster(text, before, raceChoices, taken);
+		followed = followNames(before, roster, stored, raceChoices, choices(b.renames));
+		// Answers to "Who are these?" name a race and a person, so they follow the new names too.
+		const plain = parseRoster(text, before, {}, taken);
+		for (const [key, to] of Object.entries(mapping.matches)) {
+			if (!to.includes("|")) continue;
+			const [id, name] = to.split("|");
+			const renamed = plain.find((x) => x.id === id)?.name;
+			const race =
+				(roster.some((x) => x.id === id) ? id : roster.find((x) => x.name === renamed)?.id) ?? id;
+			const now = followed.now.get(`${race}|${name}`);
+			mapping.matches[key] = now ? `${now.race}|${now.name}` : `${race}|${name}`;
+		}
+		r = build(rows, roster, mapping, generated);
+	} catch (e) {
+		// Send back what was read and typed, so the page can show the choices that fix this.
+		return json({ ...found, roster: text, error: (e as Error).message }, 400);
+	}
 	const summary = {
 		responses: r.responses,
-		leftOut: r.leftOut,
 		problems: r.problems,
 		repeats: r.repeats,
 		contact: r.contact,
@@ -434,25 +481,258 @@ async function importAnswers(b: Record<string, unknown>): Promise<Response> {
 				.candidates.map((c) => ({ name: c.name, responded: c.responded })),
 		})),
 	};
-	// A decision for a race or candidate that's no longer listed would silently disappear.
-	const lost = (firstTime ? [] : await getDecisions())
-		.filter((d) => d.choice)
-		.filter((d) => {
-			const race = roster.find((x) => x.id === d.race);
-			return !race || d.picks.some((p) => !race.candidates.some((c) => c.name === p));
-		})
-		.map(
-			(d) =>
-				`${before.find((x) => x.id === d.race)?.name ?? d.race}${d.picks.length ? ` (${d.picks.join(", ")})` : ""}`,
-		);
-	const ready = !r.problems.length && !lost.length;
+	const { goneRaces, gone, lost, changes } = followed;
+	const ready =
+		!r.problems.length &&
+		!lost.length &&
+		[...goneRaces, ...gone].every((g) => g.choice !== undefined);
 	if (b.save === true && ready) {
-		if (firstTime) await deletePractice();
-		await setContent("questionnaires", r.data);
-		await setContent("roster", roster);
-		await setContent("mapping", mapping);
+		const { content, ...rest } = changes;
+		const saved = await saveImport({
+			practice: firstTime,
+			content: { questionnaires: r.data, roster, mapping, ...content },
+			...rest,
+			seen: firstTime ? null : stored,
+		});
+		if (!saved)
+			return json(
+				{
+					...found,
+					roster: text,
+					error: "Someone saved a decision or an interview while you were importing. Check again.",
+				},
+				409,
+			);
 	}
-	return json({ ...found, roster: text, ...summary, lost, saved: b.save === true && ready });
+	return json({
+		...found,
+		roster: text,
+		...summary,
+		goneRaces,
+		gone,
+		lost,
+		ready,
+		saved: b.save === true && ready,
+	});
+}
+
+interface Stored {
+	photos: string[];
+	interviews: Record<string, Interview>;
+	decisions: Decision[];
+	maps: Maps | null;
+	wording: Record<string, { races?: Record<string, string> }> | null;
+	settings: Settings;
+}
+interface Gone {
+	key: string;
+	name: string;
+	race?: string;
+	has: string[];
+	options: { value: string; label: string }[];
+	/** One of the options, "" to remove what's stored, or undefined until the editor chooses. */
+	choice?: string;
+}
+// Everything the group adds is stored by race id and candidate name. When one is no longer on
+// the list, the editor says what it's called now, or that it's really gone.
+function followNames(
+	before: Roster[],
+	roster: Roster[],
+	stored: Stored,
+	raceChoices: Record<string, unknown>,
+	nameChoices: Record<string, unknown>,
+) {
+	const names = (list: Roster[], race: string) =>
+		list.find((x) => x.id === race)?.candidates.map((c) => c.name) ?? [];
+	const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+	const isListed = (race: string) => roster.some((x) => x.id === race);
+	/** Races with someone of this name, other than the one they were in. */
+	const elsewhere = (race: string, name: string) =>
+		roster.flatMap((r) =>
+			r.id === race
+				? []
+				: r.candidates.filter((c) => same(c.name, name)).map((c) => ({ race: r, name: c.name })),
+		);
+	const people = new Map<string, { race: string; name: string; has: string[] }>();
+	const raceHas = new Map<string, Set<string>>();
+	const note = (race: string, name: string | null, what: string) => {
+		if (!isListed(race)) {
+			raceHas.set(race, (raceHas.get(race) ?? new Set<string>()).add(what));
+			// Once the race is really gone, someone in it may have moved to another.
+			if (name === null || raceChoices[race] !== "" || !elsewhere(race, name).length) return;
+			if (what === "an endorsement") return;
+		}
+		if (name === null || names(roster, race).includes(name)) return;
+		const key = `${race}|${name}`;
+		const x = people.get(key) ?? { race, name, has: [] };
+		x.has.push(what);
+		people.set(key, x);
+	};
+	const photos = stored.photos.map((k) => {
+		const at = k.indexOf(":");
+		return { key: "photo:" + k, race: k.slice(0, at), name: k.slice(at + 1) };
+	});
+	for (const p of photos) note(p.race, p.name, "a photo");
+	for (const [race, i] of Object.entries(stored.interviews)) {
+		for (const name of i.candidates ?? []) note(race, name, "an interview");
+		if (i.participants) note(race, null, "interviewers");
+	}
+	for (const d of stored.decisions) {
+		for (const name of d.picks) note(d.race, name, "an endorsement");
+		if (d.choice || d.vote || d.notes) note(d.race, null, "a decision or notes");
+	}
+	const shapes = stored.maps?.shapes ?? {},
+		limits = stored.settings.picksByRace ?? {},
+		wording = stored.wording ?? {};
+	for (const race of Object.keys(shapes)) note(race, null, "a map");
+	for (const race of Object.keys(limits)) note(race, null, "its own endorsement limit");
+	for (const l of Object.values(wording))
+		for (const race of Object.keys(l.races ?? {})) note(race, null, "a translated name");
+
+	const called = (name: string) => ({ value: name, label: `Now called ${name}` });
+	const newRaces = roster
+		.filter((x) => !before.some((y) => y.id === x.id))
+		.map((x) => called(x.name));
+	const goneRaces: Gone[] = [];
+	// A race that got its old id back through a choice stays here, so the choice can be changed.
+	for (const [id, name] of Object.entries(raceChoices)) {
+		const old = before.find((x) => x.id === id),
+			now = roster.find((x) => x.id === id);
+		if (now && now.name === name && old?.name !== name)
+			goneRaces.push({
+				key: id,
+				name: old?.name ?? id,
+				has: [],
+				options: [called(now.name), ...newRaces.filter((o) => o.value !== now.name)],
+				choice: now.name,
+			});
+	}
+	for (const [id, has] of raceHas)
+		goneRaces.push({
+			key: id,
+			name: before.find((x) => x.id === id)?.name ?? id,
+			has: [...has],
+			options: newRaces,
+			choice: raceChoices[id] === "" ? "" : undefined,
+		});
+	const removed = new Set(goneRaces.filter((g) => g.choice === "").map((g) => g.key));
+
+	const gone: Gone[] = [];
+	/** "race id|old name" to where that person is now, or null if they're not running. */
+	const now = new Map<string, { race: string; name: string } | null>();
+	for (const [key, x] of people) {
+		const was = names(before, x.race);
+		const listed = names(roster, x.race);
+		const targets = [
+			...elsewhere(x.race, x.name).map((e) => ({
+				value: `${e.race.name}|${e.name}`,
+				label: `Moved to ${e.race.name}`,
+				to: { race: e.race.id, name: e.name },
+			})),
+			// New names first: they're the likely ones.
+			...[...listed.filter((n) => !was.includes(n)), ...listed.filter((n) => was.includes(n))].map(
+				(n) => ({ ...called(n), to: { race: x.race, name: n } }),
+			),
+		];
+		const c = Object.hasOwn(nameChoices, key) ? nameChoices[key] : undefined;
+		const target = targets.find((t) => t.value === c);
+		if (target) now.set(key, target.to);
+		else if (c === "") now.set(key, null);
+		gone.push({
+			key,
+			name: x.name,
+			race: (roster.find((r) => r.id === x.race) ?? before.find((r) => r.id === x.race))?.name,
+			has: x.has,
+			options: targets.map(({ value, label }) => ({ value, label })),
+			choice: target?.value ?? (c === "" ? "" : undefined),
+		});
+	}
+
+	const remove: string[] = [],
+		moves: { from: string; to: string }[] = [];
+	const havePhoto = new Set(stored.photos);
+	for (const p of photos) {
+		const to = now.get(`${p.race}|${p.name}`);
+		const target = to && `${to.race}:${to.name}`;
+		// Someone who already has a photo under their new name keeps that one.
+		if (target && !havePhoto.has(target)) {
+			moves.push({ from: p.key, to: "photo:" + target });
+			havePhoto.add(target);
+		} else if (to !== undefined || removed.has(p.race)) remove.push(p.key);
+	}
+
+	const interviews: Record<string, Interview> = {};
+	const current = (race: string) => interviews[race] ?? stored.interviews[race];
+	for (const [race, i] of Object.entries(stored.interviews)) {
+		const was = i.candidates ?? [];
+		for (const name of was) {
+			const to = now.get(`${race}|${name}`);
+			if (to === undefined) continue;
+			const here = current(race);
+			interviews[race] = {
+				...here,
+				candidates: here.candidates.flatMap((n) =>
+					n !== name
+						? [n]
+						: to?.race === race && !here.candidates.includes(to.name)
+							? [to.name]
+							: [],
+				),
+			};
+			if (!to || to.race === race) continue;
+			const there = current(to.race);
+			interviews[to.race] = {
+				...i,
+				...there,
+				participants: there?.participants || i.participants || "",
+				candidates: [...new Set([...(there?.candidates ?? []), to.name])],
+			};
+		}
+	}
+	for (const race of removed) {
+		delete interviews[race];
+		if (stored.interviews[race]) remove.push("interview:" + race);
+	}
+
+	// Someone who's endorsed can't just drop out of the race: change that decision first.
+	const decisions: Decision[] = [],
+		lost: string[] = [];
+	for (const d of stored.decisions) {
+		if (!isListed(d.race)) continue;
+		const at = (n: string) => now.get(`${d.race}|${n}`);
+		const out = d.picks.filter((n) => at(n) === null || (at(n) && at(n)!.race !== d.race));
+		if (out.length) lost.push(`${roster.find((r) => r.id === d.race)!.name} (${out.join(", ")})`);
+		else if (d.picks.some((n) => at(n)))
+			decisions.push({ ...d, picks: [...new Set(d.picks.map((n) => at(n)?.name ?? n))] });
+	}
+
+	// What's stored in one piece for all races.
+	const keep = <V>(all: Record<string, V>) =>
+		Object.fromEntries(Object.entries(all).filter(([race]) => !removed.has(race)));
+	const has = (all: Record<string, unknown>) => Object.keys(all).some((race) => removed.has(race));
+	const content: Record<string, unknown> = {};
+	if (stored.maps && has(shapes)) content.maps = { ...stored.maps, shapes: keep(shapes) };
+	if (has(limits)) content.settings = { ...stored.settings, picksByRace: keep(limits) };
+	if (Object.values(wording).some((l) => has(l.races ?? {})))
+		content.wording = Object.fromEntries(
+			Object.entries(wording).map(([id, l]) => [id, { ...l, races: keep(l.races ?? {}) }]),
+		);
+	return {
+		goneRaces,
+		gone,
+		lost,
+		now,
+		changes: {
+			content,
+			remove,
+			interviews: Object.fromEntries(
+				Object.entries(interviews).map(([race, i]) => ["interview:" + race, i]),
+			),
+			photos: moves,
+			decisions,
+			clear: [...removed],
+		},
+	};
 }
 
 function readMaps(b: Record<string, unknown>, roster: Roster[]): Maps {
@@ -659,7 +939,11 @@ async function setup(
 			return restore(b);
 		case "delete":
 			if (b.confirm !== "delete everything") return bad('Type "delete everything" to confirm.');
-			await deleteEverything();
+			// New sign-in secret, so every session ends. Only the editors' password still works.
+			await deleteEverything({
+				...newAuth(),
+				hashes: auth.hashes.editor ? { editor: auth.hashes.editor } : {},
+			});
 			return json({ deleted: true }, 200, { "Set-Cookie": clearCookie(new URL(request.url)) });
 	}
 	return bad("Not found", 404);
@@ -729,16 +1013,26 @@ async function handle(request: Request, ctx: ExecutionContext): Promise<Response
 
 	const settings = await loadSettings();
 	const app = { ...settings, lang: pageLanguages(settings.languages, settings.siteWords) };
+	// A site that has only ever used Cloudflare Access. Letting the next visitor claim it would
+	// hand them everything in it, so it stays closed until Access is back on.
+	const signInPage = auth.hashes.editor
+		? app
+		: {
+				...app,
+				message:
+					"This site has no editor password. Turn Cloudflare Access back on, then make one on the Setup page.",
+			};
 	if (path === "/login" && !who?.access) {
 		if (request.method === "POST") return signIn(request, url, auth, app);
-		return html(loginPage, app);
+		return html(loginPage, signInPage);
 	}
 	if (path === "/logout" && request.method === "POST")
 		return new Response(null, {
 			status: 303,
 			headers: { Location: "/login", "Set-Cookie": clearCookie(url) },
 		});
-	if (!who) return path.startsWith("/api/") ? bad("Sign in first", 401) : html(loginPage, app, 401);
+	if (!who)
+		return path.startsWith("/api/") ? bad("Sign in first", 401) : html(loginPage, signInPage, 401);
 
 	const get = request.method === "GET" || request.method === "HEAD";
 	if (path === "/" && get)

@@ -302,7 +302,10 @@
 							},
 				);
 				const d = await r.json().catch(() => ({}));
-				if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
+				if (!r.ok)
+					throw Object.assign(new Error(d.error || "Something went wrong. Try again."), {
+						data: d,
+					});
 				return d;
 			}
 			const say = (el, text, ok) => {
@@ -496,13 +499,14 @@
 				const el = $("#s2");
 				el.innerHTML = `${head(2, "Add candidates’ answers", D.responses ? `${count(D.responses, "response")}, ${esc(D.generated)}` : "")}
 					<p>Export your form’s responses as a <b>CSV file</b>, then choose it here. In Google Forms, open the linked spreadsheet and select <b>File &gt; Download &gt; Comma-separated values</b>. To add newer answers later, export the whole spreadsheet again and repeat this step.</p>
-					<p class="hint">Email, phone and address columns are always left out. The CSV file itself isn’t kept.</p>
+					<p class="hint">Columns that look like emails, phone numbers or addresses are left out unless you tick them. The CSV file itself isn’t kept.</p>
 					<label for="i-file">Your CSV file</label><input type="file" id="i-file" accept=".csv,.tsv,text/csv">
 					<p class="msg" id="i-msg" role="status"></p><div id="i-out"></div>`;
 				$("#i-file").onchange = async (e) => {
 					const f = e.target.files[0];
 					if (!f) return;
 					F = { csv: await f.text(), mapping: D.mapping ?? undefined, roster: undefined };
+					$("#i-out").innerHTML = "";
 					check();
 				};
 			}
@@ -530,12 +534,26 @@
 					}
 					preview(r);
 				} catch (e) {
+					// The server sends back the columns and the list as typed, so both can be fixed.
+					// For any other error, the form stays as it is.
+					if (e.data?.columns) {
+						F.mapping = e.data.mapping;
+						F.roster = e.data.roster;
+						preview(e.data);
+					}
 					say(msg, e.message);
-					if (F.last) preview(F.last, true);
 				}
 			}
+			// Points out every "address" column, and anything the app left out by itself.
+			function warnAbout(r, special) {
+				const rest = r.columns.filter((c) => !special.includes(c));
+				const list = (cs) => `<ul>${cs.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
+				const shown = rest.filter((c) => /\baddress/i.test(c) && !r.leftOut.includes(c));
+				return `${shown.length ? `<div class="box warn"><b>These have the word “address” in them, and their answers will show on the site:</b>${list(shown)}If one asks for a street, mailing or email address, clear its box above.</div>` : ""}
+					${r.leftOut.length ? `<div class="box"><b>These columns won’t show:</b>${list(r.leftOut)}The app leaves out anything that looks like contact details. If one is a question you want to show, tick its box above.</div>` : ""}`;
+			}
 			function preview(r) {
-				F.last = r;
+				const unfinished = r.needsColumns || r.error;
 				const m = r.mapping,
 					opt = (v, none) =>
 						(none ? `<option value="">${none}</option>` : "") +
@@ -569,6 +587,7 @@
 								`<label class="check"><input type="checkbox" data-col="${esc(c)}" ${m.excludeColumns.includes(c) || r.leftOut?.includes(c) ? "" : "checked"}><span>${esc(c)}</span></label>`,
 						)
 						.join("")}</div>
+					${warnAbout(r, special)}
 					${
 						r.needsColumns
 							? ""
@@ -577,9 +596,10 @@
 					<p>One candidate per line: ${esc(D.settings.race.one)}, name, and <code>incumbent</code> if they hold the seat now. We started with everyone who answered. <b>Add the candidates who didn’t</b>, so the site can show that. You can paste three columns from a spreadsheet.</p>
 					<label for="m-roster">Candidate list</label><textarea id="m-roster" spellcheck="false">${esc(r.roster)}</textarea>`
 					}
+					${r.error ? `<div class="box warn"><b>Fix this, then check again:</b> ${esc(r.error)}</div>` : ""}
 					<div class="btns"><button class="alt" id="m-again">Check again</button></div>
 					${
-						r.needsColumns
+						unfinished
 							? ""
 							: `
 					${
@@ -598,15 +618,35 @@
 										.join("")}</select></td></tr>`,
 							)
 							.join("")}</table>
-						<div class="btns"><button id="m-fix">Use these choices</button></div></div>`
+						<div class="btns"><button data-fix>Use these choices</button></div></div>`
 							: ""
 					}
-					${r.lost.length ? `<div class="box warn"><b>These saved decisions are for a ${esc(D.settings.race.one)} or candidate that’s no longer listed:</b> ${esc(r.lost.join("; "))}. Put them back on the list, or clear those decisions first.</div>` : ""}
-					${r.contact.length ? `<div class="box warn"><b>Check these answers for contact details:</b> ${esc(r.contact.join(", "))}. They seem to include an email address or phone number, which would show on the site.</div>` : ""}
+					${
+						r.goneRaces.length + r.gone.length
+							? `<div class="box warn"><h3 style="margin-top:0">Did these names change?</h3><p>They’re no longer on your list, but the site has something saved for them.</p>
+						<table>${[
+							...r.goneRaces.map((g) => [
+								g,
+								"race",
+								"Not on the ballot. Remove everything saved for it",
+							]),
+							...r.gone.map((g) => [g, "person", "Not running. Remove their photo and interview"]),
+						]
+							.map(
+								([g, kind, drop]) =>
+									`<tr><td><b>${esc(g.name)}</b>${g.race ? `<br>${esc(g.race)}` : ""}${g.has.length ? `<br><span class="hint">Has ${esc(g.has.join(", "))}</span>` : ""}</td><td><select data-gone="${esc(g.key)}" data-kind="${kind}" aria-label="What happened to ${esc(g.name)}?"><option value="?">Choose…</option>${g.options.map((o) => `<option value="${esc(o.value)}"${g.choice === o.value ? " selected" : ""}>${esc(o.label)}</option>`).join("")}<option value=""${g.choice === "" ? " selected" : ""}>${drop}</option></select></td></tr>`,
+							)
+							.join("")}</table>
+						<p class="hint">Nothing is moved or removed until you save.</p>
+						<div class="btns"><button data-fix>Use these choices</button></div></div>`
+							: ""
+					}
+					${r.lost.length ? `<div class="box warn"><b>The committee endorsed someone you’re removing:</b> ${esc(r.lost.join("; "))}. Put them back on the list, or change that decision on its page first.</div>` : ""}
+					${r.contact.length ? `<div class="box warn"><b>Check these answers for contact details:</b> ${esc(r.contact.join(", "))}. They seem to include an email address, phone number or street address, which would show on the site.</div>` : ""}
 					${r.repeats.length ? `<div class="box"><b>Answered more than once:</b> ${esc(r.repeats.join(", "))}. The site shows only the latest answers.</div>` : ""}
 					<div class="box"><b>Ready to show:</b> ${count(r.responses, "response")} and ${count(r.questions.length, "question")} in ${esc(r.races.length === 1 ? "1 " + D.settings.race.one : r.races.length + " " + D.settings.race.many)}.
 						<ul>${r.races.map((x) => `<li>${esc(x.name)}: ${x.candidates.map((c) => esc(c.name) + (c.responded ? "" : " <span class='hint'>(no answers)</span>")).join(", ")}</li>`).join("")}</ul></div>
-					<div class="btns"><button id="m-save" ${r.problems.length || r.lost.length ? "disabled" : ""}>Save and show on the site</button></div>`
+					<div class="btns"><button id="m-save" ${r.ready ? "" : "disabled"}>Save and show on the site</button></div>`
 					}`;
 				const read = () => {
 					F.mapping = {
@@ -620,7 +660,20 @@
 						excludeColumns: [...document.querySelectorAll("[data-col]")]
 							.filter((x) => !x.checked)
 							.map((x) => x.dataset.col),
+						showColumns: [...document.querySelectorAll("[data-col]")]
+							.filter((x) => x.checked && r.looksPrivate.includes(x.dataset.col))
+							.map((x) => x.dataset.col),
 					};
+					F.mapping.matches = { ...F.mapping.matches };
+					document.querySelectorAll("[data-key]").forEach((x) => {
+						if (x.value !== "?") F.mapping.matches[x.dataset.key] = x.value;
+					});
+					F.renames = {};
+					F.raceRenames = {};
+					document.querySelectorAll("[data-gone]").forEach((x) => {
+						if (x.value !== "?")
+							F[x.dataset.kind === "race" ? "raceRenames" : "renames"][x.dataset.gone] = x.value;
+					});
 					// A different name or race column means a different starting list.
 					const moved =
 						F.mapping.nameColumn !== m.nameColumn ||
@@ -637,15 +690,12 @@
 						read();
 						check(true);
 					};
-				if ($("#m-fix"))
-					$("#m-fix").onclick = () => {
+				document.querySelectorAll("[data-fix]").forEach((b) => {
+					b.onclick = () => {
 						read();
-						F.mapping.matches = { ...F.mapping.matches };
-						document.querySelectorAll("[data-key]").forEach((x) => {
-							if (x.value !== "?") F.mapping.matches[x.dataset.key] = x.value;
-						});
 						check();
 					};
+				});
 			}
 
 			// ---------- Maps ----------
@@ -975,27 +1025,31 @@
 						}))
 						.filter((x) => x.item);
 				const found = () =>
-					chosen().flatMap(({ race, item }) => item.shapes.map((geometry) => ({ race, geometry })));
+					chosen().flatMap(({ race, item }) =>
+						(item.shapes ?? []).map((geometry) => ({ race, geometry })),
+					);
 				const show = () => {
 					const open = selects.filter((x) => x.value === "?").length,
 						n = chosen().length;
 					$("#g-count").className = "box" + (open ? " warn" : "");
 					$("#g-count").innerHTML =
 						`<b>${n} of ${D.races.length} ${n === 1 ? "has" : "have"} a boundary.</b>${open ? ` ${open} could go with more than one, so choose below. To avoid this, put the chamber in the name, such as “Senate District 2”.` : ""}`;
-					$("#g-save").disabled = !n || open > 0;
+					$("#g-save").disabled = !n || open > 0 || chosen().some((x) => !x.item.shapes);
 					previewMap(found());
 				};
 				selects.forEach((x) => {
 					x.onchange = async () => {
+						// Others may still be loading, so this deals only with its own choice.
+						const picked = x.value,
+							item = byId.get(picked);
 						$("#g-save").disabled = true;
 						try {
-							await getShapes(chosen().map((c) => c.item));
-							show();
+							if (item) await getShapes([item]);
 						} catch (e) {
-							x.value = "";
-							show();
+							if (x.value === picked) x.value = "";
 							say($("#g-msg"), e.message);
 						}
+						if (x.isConnected) show();
 					};
 				});
 				show();
@@ -1195,7 +1249,9 @@
 				el.innerHTML = `${extra("Who can see it", D.access ? "" : D.public ? "Anyone" : P.committee || P.member ? "People with a password" : "Only editors for now")}
 					${
 						D.access
-							? `<div class="box">Cloudflare Access handles sign-in for this site, so these passwords aren’t used. People on your <code>EDITORS</code> list can edit, and everyone else you allow sees the committee’s view.</div>`
+							? `<div class="box">Cloudflare Access handles sign-in for this site, so passwords aren’t used while it’s on. People on your <code>EDITORS</code> list can edit, and everyone else you allow sees the committee’s view.</div>
+					<p><b>Before you turn Access off,</b> make an editor password here. Without one, nobody can sign in afterward.</p>
+					<table>${row("editor", "Editors", "Used only when Access is off")}</table><div id="p-out"></div>`
 							: `
 					<p>Each group has its own password. Send people only the one for their group. A new password signs out everyone who used the old one.</p>
 					<table>${row("editor", "Editors", "Set up the site and record decisions")}${row("committee", "Committee", "See everything, including votes and notes, but can’t change it")}${row("member", "Members", "See candidates’ answers and maps only. Never votes or notes")}</table>
@@ -1204,7 +1260,6 @@
 					<label class="check"><input type="checkbox" id="p-public" ${D.public ? "checked" : ""}> Anyone can read the candidates’ answers</label>`
 					}
 					<p class="msg" id="p-msg" role="status"></p>`;
-				if (D.access) return;
 				const msg = $("#p-msg");
 				el.querySelectorAll("[data-pw]").forEach((b) =>
 					press(b, msg, async () => {
@@ -1230,6 +1285,7 @@
 						people();
 					}),
 				);
+				if (D.access) return;
 				$("#p-public").onchange = async (e) => {
 					const on = e.target.checked;
 					if (
@@ -1265,7 +1321,7 @@
 					<label for="r-file">Backup file</label><input type="file" id="r-file" accept=".json,application/json"><p id="r-what"></p>
 					<div class="btns"><button class="bad" id="r-go" hidden>Replace everything with this backup</button></div><p class="msg" id="r-msg" role="alert"></p>
 					<h3>Hand it over</h3><p>When leaders change, make new passwords under “Who can see it”, and add a new person to your GitHub and Cloudflare accounts.</p>
-					<h3>Delete everything</h3><p>After the election, you can erase the answers, votes, notes and passwords. This can’t be undone, so download a backup first.</p>
+					<h3>Delete everything</h3><p>After the election, you can erase the answers, maps, votes, notes and the other groups’ passwords. This can’t be undone, so download a backup first. The editors’ password stays, so nobody else can take over this address. To take the site offline too, delete its Worker in Cloudflare.</p>
 					<label for="d-c">Type <code>delete everything</code> to confirm</label><input type="text" id="d-c" autocomplete="off">
 					<div class="btns"><button class="bad" id="d-go">Delete everything</button></div><p class="msg" id="d-msg" role="alert"></p>`;
 				let backup = null;

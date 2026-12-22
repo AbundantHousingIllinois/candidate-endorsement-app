@@ -16,6 +16,8 @@ access/
 
 # Candidates' answers and contact details. Keep these out of git.
 data/questionnaires.json
+# Backups also hold votes and private notes.
+*backup*.json
 *.csv
 !sample/responses.csv
 *.xlsx

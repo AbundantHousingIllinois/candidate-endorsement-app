@@ -90,13 +90,118 @@ export async function patchContent<T>(key: string, change: Partial<T>): Promise<
 }
 export const deleteContent = (key: string) =>
 	env.DB.prepare("DELETE FROM content WHERE key = ?").bind(key).run();
-/** Decisions, interviews and photos made while trying out the sample. */
-export const deletePractice = () =>
-	env.DB.batch([
-		env.DB.prepare("DELETE FROM endorsements"),
-		env.DB.prepare("DELETE FROM endorsement_log"),
-		env.DB.prepare("DELETE FROM content WHERE key LIKE 'interview:%' OR key LIKE 'photo:%'"),
-	]);
+// Few, large statements: the free plan allows 50 for each request.
+const groups = <T>(items: T[]) => {
+	const out: T[][] = [];
+	let size = Infinity;
+	for (const x of items) {
+		const n = new TextEncoder().encode(JSON.stringify(x)).length;
+		if (size + n > 1_500_000) {
+			out.push([]);
+			size = 0;
+		}
+		out.at(-1)!.push(x);
+		size += n;
+	}
+	return out;
+};
+const fields = ["race", "choice", "picks", "vote", "notes", "updated_by", "updated_at"];
+const fill = (table: string, rows: Decision[]) =>
+	groups(rows.map((d) => ({ ...d, picks: JSON.stringify(d.picks) }))).map((g) =>
+		env.DB.prepare(
+			`INSERT INTO ${table} (${fields.join(", ")}) SELECT ${fields.map((f) => `value ->> '${f}'`).join(", ")} FROM json_each(?1) ORDER BY key`,
+		).bind(packed(g)),
+	);
+
+/** Saves an import all at once: if any part fails, nothing changes. */
+export async function saveImport(x: {
+	/** Deletes the decisions, interviews and photos made while trying out the sample. */
+	practice: boolean;
+	content: Record<string, unknown>;
+	/** Interviews to change. */
+	interviews: Record<string, unknown>;
+	/** Rows of "content" to delete. */
+	remove: string[];
+	/** Photos to move to a candidate's new name. */
+	photos: { from: string; to: string }[];
+	/** Decisions whose candidates have new names. */
+	decisions: Decision[];
+	/** Races whose decision goes. Past saves stay in the log. */
+	clear: string[];
+	/** The decisions and interviews this was worked out from, or null to skip the check. */
+	seen: {
+		decisions: Decision[];
+		interviews: Record<string, { updated_at: string }>;
+	} | null;
+}): Promise<boolean> {
+	const seen =
+		x.seen &&
+		[
+			...x.seen.decisions.map((d) => `${d.race}|${d.updated_at ?? ""}`),
+			...Object.entries(x.seen.interviews).map(([k, i]) => `interview:${k}|${i.updated_at ?? ""}`),
+		]
+			.sort()
+			.join("\n");
+	const statements = [
+		// If anyone saved since those were read, this adds a row without a value. The database
+		// refuses it, and that cancels the whole batch.
+		...(seen === null
+			? []
+			: [
+					env.DB.prepare(
+						`INSERT INTO content (key, value) SELECT 'stale', NULL WHERE (
+							SELECT coalesce(group_concat(x, char(10)), '') FROM (
+								SELECT race || '|' || coalesce(updated_at, '') AS x FROM endorsements
+								UNION ALL
+								SELECT key || '|' || coalesce(value ->> 'updated_at', '') FROM content
+								WHERE key LIKE 'interview:%'
+								ORDER BY 1
+							)
+						) <> ?1`,
+					).bind(seen),
+				]),
+		...(x.practice
+			? [
+					env.DB.prepare("DELETE FROM endorsements"),
+					env.DB.prepare("DELETE FROM endorsement_log"),
+					env.DB.prepare("DELETE FROM content WHERE key LIKE 'interview:%' OR key LIKE 'photo:%'"),
+				]
+			: []),
+		...Object.entries(x.content).map(([key, value]) =>
+			env.DB.prepare(
+				"INSERT INTO content (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2",
+			).bind(key, packed(value)),
+		),
+		env.DB.prepare("DELETE FROM content WHERE key IN (SELECT value FROM json_each(?1))").bind(
+			packed(x.remove),
+		),
+		env.DB.prepare(
+			`UPDATE OR REPLACE content
+			 SET key = (SELECT j.value ->> 'to' FROM json_each(?1) j WHERE j.value ->> 'from' = content.key)
+			 WHERE key IN (SELECT value ->> 'from' FROM json_each(?1))`,
+		).bind(packed(x.photos)),
+		...groups(Object.entries(x.interviews).map(([k, v]) => ({ k, v: JSON.stringify(v) }))).map(
+			(g) =>
+				env.DB.prepare(
+					`INSERT INTO content (key, value)
+				 SELECT value ->> 'k', value ->> 'v' FROM json_each(?1) WHERE true
+				 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+				).bind(packed(g)),
+		),
+		env.DB.prepare("DELETE FROM endorsements WHERE race IN (SELECT value FROM json_each(?1))").bind(
+			packed([...x.clear, ...x.decisions.map((d) => d.race)]),
+		),
+		...fill("endorsements", x.decisions),
+		...fill("endorsement_log", x.decisions),
+	];
+	try {
+		await env.DB.batch(statements);
+		return true;
+	} catch (e) {
+		if (/NOT NULL constraint failed: content\.value/.test(String(e))) return false;
+		throw e;
+	}
+}
 
 /** Replaces everything except passwords, all at once: if any part fails, nothing changes. */
 export async function replaceAll(
@@ -104,28 +209,6 @@ export async function replaceAll(
 	decisions: Decision[],
 	log: Decision[],
 ) {
-	// Few, large statements: the free plan allows 50 for each request.
-	const groups = <T>(items: T[]) => {
-		const out: T[][] = [];
-		let size = Infinity;
-		for (const x of items) {
-			const n = new TextEncoder().encode(JSON.stringify(x)).length;
-			if (size + n > 1_500_000) {
-				out.push([]);
-				size = 0;
-			}
-			out.at(-1)!.push(x);
-			size += n;
-		}
-		return out;
-	};
-	const fields = ["race", "choice", "picks", "vote", "notes", "updated_by", "updated_at"];
-	const fill = (table: string, rows: Decision[]) =>
-		groups(rows.map((d) => ({ ...d, picks: JSON.stringify(d.picks) }))).map((g) =>
-			env.DB.prepare(
-				`INSERT INTO ${table} (${fields.join(", ")}) SELECT ${fields.map((f) => `value ->> '${f}'`).join(", ")} FROM json_each(?1) ORDER BY key`,
-			).bind(packed(g)),
-		);
 	const entries = Object.entries(content).filter(([, v]) => v !== null && v !== undefined);
 	const big = entries.filter(([k]) => !/^(photo|interview):/.test(k));
 	const small = entries.filter(([k]) => /^(photo|interview):/.test(k));
@@ -153,7 +236,11 @@ export const getLog = async () =>
 	(await env.DB.prepare("SELECT * FROM endorsement_log ORDER BY id").all<Row>()).results.map(
 		unpack,
 	);
-export async function putDecision(d: Decision) {
+/**
+ * Saves a decision, unless someone else saved one after the page loaded. "seen" is the time of
+ * the save the page is showing. Without it, this always saves. Returns whether it saved.
+ */
+export async function putDecision(d: Decision, seen?: string | null): Promise<boolean> {
 	const v = [
 		d.race,
 		d.choice,
@@ -163,19 +250,26 @@ export async function putDecision(d: Decision) {
 		d.updated_by,
 		d.updated_at,
 	];
-	await env.DB.batch([
+	const [saved] = await env.DB.batch([
 		env.DB.prepare(
 			`INSERT INTO endorsements (race, choice, picks, vote, notes, updated_by, updated_at)
 			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-			 ON CONFLICT(race) DO UPDATE SET choice = ?2, picks = ?3, vote = ?4, notes = ?5, updated_by = ?6, updated_at = ?7`,
-		).bind(...v),
+			 ON CONFLICT(race) DO UPDATE SET choice = ?2, picks = ?3, vote = ?4, notes = ?5, updated_by = ?6, updated_at = ?7
+			 WHERE ?8 OR endorsements.updated_at IS ?9`,
+		).bind(...v, seen === undefined ? 1 : 0, seen ?? null),
 		env.DB.prepare(
 			`INSERT INTO endorsement_log (race, choice, picks, vote, notes, updated_by, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+			 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+			 WHERE EXISTS (SELECT 1 FROM endorsements WHERE race = ?1 AND updated_by = ?6 AND updated_at = ?7)`,
 		).bind(...v),
 	]);
+	return saved.meta.changes > 0;
 }
-export const deleteEverything = () =>
-	env.DB.batch(
-		["content", "endorsements", "endorsement_log"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)),
-	);
+/** Keeps only the sign-in record, so the next visitor can't claim the empty site. */
+export const deleteEverything = (auth: unknown) =>
+	env.DB.batch([
+		env.DB.prepare("DELETE FROM content WHERE key <> 'auth'"),
+		env.DB.prepare("UPDATE content SET value = ? WHERE key = 'auth'").bind(packed(auth)),
+		env.DB.prepare("DELETE FROM endorsements"),
+		env.DB.prepare("DELETE FROM endorsement_log"),
+	]);

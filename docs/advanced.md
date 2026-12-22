@@ -26,7 +26,7 @@ Cloudflare Access can email each person a code instead of using shared passwords
 npx cf workers secrets update EDITORS --worker endorsement-committee --text "a@example.com,b@example.com"
 ```
 
-While Access is on, the app ignores its own passwords, and members and the public can't get in. If you turn Access off, the passwords work again.
+While Access is on, the app ignores its own passwords, and members and the public can't get in. Before you turn Access off, make an editor password under **Who can see it** on the Setup page. Without one, nobody can sign in. If that happens, turn Access back on and make one.
 
 ## Optional sections
 

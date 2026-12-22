@@ -41,7 +41,7 @@ The first row must be the questions, and each row after it one candidate's answe
 
 ### Choose the file
 
-1. **Which column is which?** The app guesses the candidate's name, their race and the time they answered. Fix any it got wrong. Clear the box beside any question you want to keep private. Email, phone and address columns are always left out.
+1. **Which column is which?** The app guesses the candidate's name, their race and the time they answered. Fix any it got wrong. Clear the box beside any question you want to keep private. Columns that look like emails, phone numbers or addresses start out cleared, and the page lists every question with the word "address" in it so you can check them.
 2. **Everyone who's running.** The list starts with the people who answered. Add everyone who didn't, one per line:
 
    ```
@@ -125,7 +125,7 @@ On the **Interviews** page, add each candidate you want to talk to, then type wh
 - **Back up after every meeting.** On Final review, select **Download spreadsheet** for the decisions, or **Download full backup** for everything. Both include private notes.
 - **Restore a backup** at the bottom of the Setup page. It replaces everything except the passwords, so it also works for moving to a new site.
 - **Handing it over:** give the new leaders the GitHub and Cloudflare accounts, then make new passwords.
-- **After the election:** download a last backup, then use **Delete everything** if you no longer need the site.
+- **After the election:** download a last backup, then use **Delete everything** if you no longer need the site. The editors' password stays, so nobody else can take over the address. To take the site offline as well, delete its Worker in the Cloudflare dashboard.
 
 ## What it costs
 
